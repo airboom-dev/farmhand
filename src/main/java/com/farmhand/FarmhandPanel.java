@@ -109,6 +109,7 @@ class FarmhandPanel extends PluginPanel
 	private final JButton guideButton = new JButton();
 	private final JCheckBox protectBox = new JCheckBox("Pay gardeners to protect crops");
 	private final JCheckBox chopBox = new JCheckBox("Chop old trees for their roots");
+	private final JCheckBox harvestBox = new JCheckBox("Harvest only, don't plant");
 	private final Actions actions;
 	private PanelState last;
 
@@ -133,6 +134,8 @@ class FarmhandPanel extends PluginPanel
 		void setPayToProtect(boolean pay);
 
 		void setChopTrees(boolean chop);
+
+		void setHarvestOnly(boolean harvestOnly);
 
 		void skipStop();
 
@@ -269,6 +272,10 @@ class FarmhandPanel extends PluginPanel
 		chopBox.setOpaque(false);
 		chopBox.setToolTipText("<html>Chop trees and hardwoods down yourself and dig up the stump, instead of paying the gardener.<br>Adds an axe to your list. Fruit trees have no roots, so the gardener still clears those.</html>");
 		chopBox.addActionListener(e -> actions.setChopTrees(chopBox.isSelected()));
+		harvestBox.setFont(FontManager.getRunescapeSmallFont());
+		harvestBox.setOpaque(false);
+		harvestBox.setToolTipText("<html>Pick what's ready and clear dead crops, but plant nothing.<br>A run you have no seeds for is harvest only anyway.</html>");
+		harvestBox.addActionListener(e -> actions.setHarvestOnly(harvestBox.isSelected()));
 		packButton.addActionListener(e -> actions.togglePacking());
 		guideButton.addActionListener(e -> actions.toggleGuide());
 		showPackButton(false);
@@ -294,6 +301,7 @@ class FarmhandPanel extends PluginPanel
 		controls.add(cropPicker);
 		controls.add(protectBox);
 		controls.add(chopBox);
+		controls.add(harvestBox);
 		controls.add(small("3. Get your items"));
 		controls.add(packButton);
 		controls.add(small("4. Do the run"));
@@ -540,6 +548,7 @@ class FarmhandPanel extends PluginPanel
 		showPackButton(state.isPacking());
 		protectBox.setSelected(state.isPayToProtect());
 		chopBox.setSelected(state.isChopTrees());
+		harvestBox.setSelected(state.isHarvestOnly());
 		showGuideButton(state.getGuide().isActive());
 		drawSetup(state);
 		drawBanked(state);

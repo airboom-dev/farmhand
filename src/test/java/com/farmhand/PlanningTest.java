@@ -471,6 +471,74 @@ public class PlanningTest
 		assertEquals("a grown magic tree", "Check its health", task(tree, 60, "Magic"));
 	}
 
+	@Test
+	public void harvestRunNeedsASpadeButNoSeeds()
+	{
+		List<FarmingPatch> herbs = patches(PatchImplementation.HERB);
+		RunSetup setup = RunSetup.harvest(RunType.HERB, herbs, null, ALL, in(Holdings.Place.LEPRECHAUN, ItemID.SPADE, 1, ItemID.RAKE, 1));
+		List<String> names = setup.getEntries().stream().map(RunSetup.Entry::getName).collect(Collectors.toList());
+		assertTrue(names.contains("Spade"));
+		assertTrue(names.contains("Magic secateurs"));
+		assertFalse("nothing to plant", names.stream().anyMatch(n -> n.endsWith(" seed") || n.equals("Rake") || n.equals("Seed dibber")));
+		assertTrue(setup.isHarvestOnly());
+		assertTrue("the spade waits at the leprechaun", setup.isReadyToGo());
+		assertEquals("Spade", setup.atLeprechaun().get(0).getName());
+		assertTrue(setup.getEntries().stream().filter(e -> e.getName().equals("Magic secateurs")).findFirst().get().getNote().startsWith("Wear them"));
+	}
+
+	@Test
+	public void harvestStopsFinishOnceCleared()
+	{
+		Map<FarmingPatch, PatchJob> visits = new LinkedHashMap<>();
+		patches(PatchImplementation.HERB).stream().filter(p -> p.getRegion().getRegionID() != 15148).forEach(p -> visits.put(p, PatchJob.harvest()));
+		List<RouteGuide.Stop> stops = RouteGuide.plan(visits, Collections.singleton(4922), Collections.emptyMap(), HOST);
+		RouteGuide guide = new RouteGuide();
+		guide.start(stops);
+		Map<FarmingPatch, PatchStatus> now = new HashMap<>();
+		stops.forEach(s -> now.put(s.getPatch(), PatchStatus.READY));
+		assertFalse(guide.update(now::get, p -> true, p -> true, p -> false, false));
+		now.put(stops.get(0).getPatch(), PatchStatus.EMPTY);
+		assertFalse("still noting the herbs", guide.update(now::get, p -> true, p -> true, p -> false, true));
+		assertTrue("picked: nothing to plant, so move on", guide.update(now::get, p -> true, p -> true, p -> false, false));
+		assertEquals(stops.get(1), guide.getCurrent());
+		assertEquals(1, guide.countHarvested());
+
+		RouteGuide.Stop stop = stops.get(1);
+		assertEquals("Clear the dead crop with your spade", RouteGuide.task(stop, null, PatchStatus.DEAD, false, false, false, 0));
+		assertEquals("Done here, nothing to plant", RouteGuide.task(stop, null, PatchStatus.EMPTY, false, false, false, 0));
+	}
+
+	@Test
+	public void lastSeedPlantedMakesTheRestHarvestOnly()
+	{
+		RouteGuide guide = new RouteGuide();
+		List<RouteGuide.Stop> stops = route(Collections.singleton(4922), PatchImplementation.HERB);
+		guide.start(stops);
+		Map<FarmingPatch, PatchStatus> now = new HashMap<>();
+		stops.forEach(s -> now.put(s.getPatch(), PatchStatus.READY));
+		now.put(stops.get(0).getPatch(), PatchStatus.GROWING);
+		now.put(stops.get(1).getPatch(), PatchStatus.GROWING);
+		assertTrue(guide.update(now::get, p -> true, p -> true, p -> false, false, false));
+		assertEquals(stops.get(2), guide.getCurrent());
+		now.put(stops.get(2).getPatch(), PatchStatus.EMPTY);
+		assertFalse("seeds left: plant it", guide.update(now::get, p -> true, p -> true, p -> false, false, false));
+		assertTrue("no seeds: picked is enough", guide.update(now::get, p -> true, p -> true, p -> false, false, true));
+		assertEquals(stops.get(3), guide.getCurrent());
+		assertEquals(1, guide.countHarvested());
+		assertEquals(3, guide.countDone());
+	}
+
+	@Test
+	public void checkedTreeWithNothingToPlantIsDone()
+	{
+		FarmingPatch tree = patch(PatchImplementation.TREE, 12854);
+		RouteGuide guide = new RouteGuide();
+		guide.start(Collections.singletonList(new RouteGuide.Stop(tree, null, PatchJob.harvest(), false)));
+		assertFalse(guide.update(p -> PatchStatus.READY, p -> true, p -> true, p -> false, false));
+		assertTrue(guide.update(p -> PatchStatus.READY, p -> true, p -> true, p -> true, false));
+		assertFalse(guide.isActive());
+	}
+
 	private static String task(FarmingPatch patch, int varbit, String crops)
 	{
 		PatchState state = patch.getImplementation().forVarbitValue(varbit);

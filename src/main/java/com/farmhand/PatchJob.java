@@ -31,7 +31,8 @@ import lombok.Value;
 @Value
 public class PatchJob
 {
-	/** What to plant, e.g. "Toadflax". */
+	/** What to plant, e.g. "Toadflax", or null where you only harvest. */
+	@Nullable
 	String crops;
 	/** The patch isn't finished until it's composted. */
 	boolean compost;
@@ -40,4 +41,15 @@ public class PatchJob
 	String payment;
 	/** Pay the gardener to remove the old tree. Otherwise you chop it down yourself. */
 	boolean payToClear;
+
+	/** A stop where you only pick what's ready or clear what died, with nothing to plant. */
+	static PatchJob harvest()
+	{
+		return new PatchJob(null, false, null, false);
+	}
+
+	boolean isHarvestOnly()
+	{
+		return crops == null;
+	}
 }

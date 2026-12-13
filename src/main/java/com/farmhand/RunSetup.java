@@ -107,6 +107,8 @@ public class RunSetup
 		boolean payToClear;
 		/** Chop trees and hardwoods down yourself, for the roots and logs. */
 		boolean chopTrees;
+		/** Pick what's ready and clear what died, but plant nothing. */
+		boolean harvestOnly;
 		boolean bringTools;
 		boolean needsRake;
 		boolean needsDibber;
@@ -141,7 +143,23 @@ public class RunSetup
 	/** You're carrying seeds or saplings, and there are no more to collect, so the guide can start. */
 	boolean isReadyToGo()
 	{
+		if (isHarvestOnly())
+		{
+			return toFetch().stream().allMatch(Entry::isOptional);
+		}
 		return hasSeedsOnYou() && toFetch().stream().noneMatch(e -> Crop.isPlantItem(e.getItemIds()[0]));
+	}
+
+	/** Nothing to plant anywhere on this trip. */
+	boolean isHarvestOnly()
+	{
+		return !patches.isEmpty() && patches.values().stream().allMatch(PatchJob::isHarvestOnly);
+	}
+
+	/** Tools waiting at the tool leprechaun. Packing can't fetch them, so you take them out at your first patch. */
+	List<Entry> atLeprechaun()
+	{
+		return entries.stream().filter(e -> e.isOnce() && e.getLeprechaun() > 0 && e.getCarried() < e.getNeeded()).collect(Collectors.toList());
 	}
 
 	/** What's still in storage and should come along. */
@@ -241,12 +259,13 @@ public class RunSetup
 			String pay = patch.getFarmer() == -1 ? null : payment;
 			jobs.put(patch, new PatchJob(crops, composts && (yields || pay == null), pay, paysToClear(type, options)));
 		}
-		int toCompost = (int) jobs.values().stream().filter(PatchJob::isCompost).count();
+		int planted = plan.getCrops().values().stream().mapToInt(Integer::intValue).sum();
+		int toCompost = (int) Math.min(planted, jobs.values().stream().filter(PatchJob::isCompost).count());
 		if (toCompost > 0)
 		{
 			if (compost == CompostChoice.BOTTOMLESS)
 			{
-				list.add(list.entry(compost.getName(), 1, compost.getItemId()).once(true));
+				list.add(list.entry(compost.getName(), 1, compost.getItemId()).once(true).note("Or bring buckets of compost"));
 			}
 			else
 			{
@@ -287,10 +306,7 @@ public class RunSetup
 			{
 				list.add(list.entry("Seed dibber", 1, ItemID.DIBBER).once(true));
 			}
-			if (type == RunType.HERB || type == RunType.ALLOTMENT || type == RunType.HOPS)
-			{
-				list.add(list.entry("Magic secateurs", 1, ItemID.FAIRY_ENCHANTED_SECATEURS).once(true).optional(true));
-			}
+			addSecateurs(list, type);
 		}
 		if (options.isTravel())
 		{
@@ -303,6 +319,38 @@ public class RunSetup
 		String summary = plan.getCrops().entrySet().stream()
 			.map(e -> e.getKey().getDisplayName() + " for " + e.getValue() + (e.getValue() == 1 ? " patch" : " patches")).collect(Collectors.joining("<br>"));
 		return new RunSetup(summary, warning, merge(list.entries), jobs);
+	}
+
+	/** A trip with nothing to plant: pick what's ready and clear what died. Still needs the spade, and the secateurs pay off. */
+	static RunSetup harvest(RunType type, List<FarmingPatch> patches, @Nullable String warning, Options options, Holdings holdings)
+	{
+		ListBuilder list = new ListBuilder(holdings);
+		Map<FarmingPatch, PatchJob> jobs = new LinkedHashMap<>();
+		patches.forEach(p -> jobs.put(p, PatchJob.harvest()));
+		if (options.isBringTools())
+		{
+			list.add(list.entry("Spade", 1, ItemID.SPADE).once(true).note("To clear dead crops"));
+			addSecateurs(list, type);
+		}
+		if (options.isTravel())
+		{
+			addTravel(list, patches, options, holdings);
+		}
+		for (Kit.KitItem item : options.getKit())
+		{
+			list.add(list.entry(item.getName(), item.getQuantity(), item.getItemIds()).once(true).note("My kit"));
+		}
+		int n = patches.size();
+		return new RunSetup("Harvest only: " + n + (n == 1 ? " patch" : " patches") + ", nothing to plant", warning, merge(list.entries), jobs);
+	}
+
+	/** Magic secateurs give more herbs, allotment crops and hops. They work worn, which saves an inventory slot. */
+	private static void addSecateurs(ListBuilder list, RunType type)
+	{
+		if (type == RunType.HERB || type == RunType.ALLOTMENT || type == RunType.HOPS)
+		{
+			list.add(list.entry("Magic secateurs", 1, ItemID.FAIRY_ENCHANTED_SECATEURS).once(true).optional(true).note("Wear them: they work equipped and free a slot"));
+		}
 	}
 
 	/** What the gardener wants for each patch, e.g. "25 Coconut", or null if the crop can't be protected or you don't own enough for all of them. */

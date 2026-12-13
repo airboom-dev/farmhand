@@ -26,14 +26,14 @@ Your farm runs from start to finish: when each run is ready, what to bring, wher
 - Paying gardeners to protect your crops is optional, and off to begin with.
 - Packing mode: your bank shows only what you need, a list on screen says what's left and where, and you're told if you leave something behind.
 - Choose one seed, several, or let Farmhand pick the best you own.
-- Short of seeds? It picks the patches that are quickest to reach.
+- Short of seeds? They go in the first patches you reach, and the rest of the run is harvest only. No seeds at all? It's a harvest run, or tick Harvest only to plant nothing on purpose.
 - Teleports you actually own, with your own choice for each place.
 - Save trips as templates, and save your usual gear as your kit.
 
 **Guide**
 - Once you're packed, it takes you patch by patch: which teleport to use, what to do there, and where next.
 - An arrow points at the patch, a pin marks it on your world map, and the teleport is highlighted in your inventory.
-- It reminds you to note your harvest, add compost and dig up stumps.
+- It reminds you to note your harvest, add compost and dig up stumps, and to take your tools out of the tool leprechaun at your first patch.
 - The gardener is outlined in blue when you need to pay them.
 - It moves on by itself when a patch is finished. Skip a stop, or click any stop to go there instead.
 

@@ -24,6 +24,7 @@
  */
 package com.farmhand;
 
+import com.farmhand.farming.CropState;
 import com.farmhand.farming.FarmingPatch;
 import com.farmhand.farming.FarmingRegion;
 import com.farmhand.farming.PatchPrediction;
@@ -226,6 +227,19 @@ public class FarmhandPlugin extends Plugin
 	private volatile Holdings owned = new Holdings();
 	/** The setup last shown in the panel. */
 	private volatile RunSetup lastSetup;
+	/** Tools for the current guide that were left with the tool leprechaun. */
+	private volatile List<RunSetup.Entry> leprechaunTools = Collections.emptyList();
+	/** Whether the optional tools at the leprechaun have been mentioned on this guide. */
+	private boolean toolTipSaid;
+	/** You're at a harvest only stop with a harvest worth noting. */
+	private volatile boolean noting;
+	/** The seeds and saplings packed for the current guide. */
+	private volatile int[] guideSeeds = new int[0];
+	/** When the guide's seeds were first seen gone, or 0. */
+	private volatile long noSeedsSince;
+	/** You've planted your last seed: what's left of the guide is harvest only. */
+	private volatile boolean outOfSeeds;
+	private static final long SEEDS_GONE_MS = 1800;
 	private FarmhandPanel panel;
 	private NavigationButton navButton;
 	private ScheduledFuture<?> refreshFuture;
@@ -370,6 +384,12 @@ public class FarmhandPlugin extends Plugin
 		public void setChopTrees(boolean chop)
 		{
 			configManager.setConfiguration(FarmhandConfig.GROUP, "chopTrees", chop);
+		}
+
+		@Override
+		public void setHarvestOnly(boolean harvestOnly)
+		{
+			configManager.setConfiguration(FarmhandConfig.GROUP, "harvestOnly", harvestOnly);
 		}
 
 		@Override
@@ -518,12 +538,64 @@ public class FarmhandPlugin extends Plugin
 				return;
 			}
 			compostLog.clear();
+			leprechaunTools = setup.atLeprechaun();
+			toolTipSaid = false;
+			guideSeeds = setup.getEntries().stream().mapToInt(e -> e.getItemIds()[0]).filter(Crop::isPlantItem).toArray();
+			noSeedsSince = 0;
+			outOfSeeds = false;
 			guide.start(RouteGuide.plan(setup.getPatches(), here, choices, holdings));
 			log.debug("Guide started with {} stops", guide.getStops().size());
 			showStop();
 			sayStop();
+			if (!leprechaunTools.isEmpty())
+			{
+				chat("Your " + names(leprechaunTools) + " " + (leprechaunTools.size() == 1 ? "is" : "are") + " with the tool leprechaun. Take "
+					+ (leprechaunTools.size() == 1 ? "it" : "them") + " out at your first patch.");
+			}
 			executor.execute(this::refresh);
 		});
+	}
+
+	/** "spade, rake and seed dibber", in lower case. */
+	private static String names(List<RunSetup.Entry> entries)
+	{
+		List<String> names = entries.stream().map(e -> e.getName().toLowerCase(Locale.ENGLISH)).collect(Collectors.toList());
+		return names.size() == 1 ? names.get(0) : String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.get(names.size() - 1);
+	}
+
+	/** Tools from {@link #leprechaunTools} you aren't carrying or wearing yet. Client thread. */
+	private List<RunSetup.Entry> toolsToTake(boolean optional)
+	{
+		List<RunSetup.Entry> left = new ArrayList<>();
+		for (RunSetup.Entry tool : leprechaunTools)
+		{
+			// The bottomless bucket is a nice to have: buckets of compost do the same job
+			boolean extra = tool.isOptional() || tool.getItemIds()[0] == ItemID.BOTTOMLESS_COMPOST_BUCKET_FILLED;
+			if (extra == optional && !carrying(tool.getItemIds()))
+			{
+				left.add(tool);
+			}
+		}
+		return left;
+	}
+
+	private boolean carrying(int[] ids)
+	{
+		for (int container : new int[]{InventoryID.INV, InventoryID.WORN})
+		{
+			ItemContainer items = client.getItemContainer(container);
+			if (items != null)
+			{
+				for (int id : ids)
+				{
+					if (items.contains(id))
+					{
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Says the current stop in chat, so you always know what's next. Client thread. */
@@ -611,7 +683,12 @@ public class FarmhandPlugin extends Plugin
 			return;
 		}
 		long now = Instant.now().getEpochSecond();
-		boolean moved = guide.update(patch -> RunPlanner.statusOf(tracker.predictPatch(patch), now), compostLog::isComposted, compostLog::isProtected);
+		boolean moved = guide.update(patch -> RunPlanner.statusOf(tracker.predictPatch(patch), now), compostLog::isComposted, compostLog::isProtected,
+			patch ->
+			{
+				PatchPrediction prediction = tracker.predictPatch(patch);
+				return prediction != null && prediction.getCropState() == CropState.HARVESTABLE;
+			}, noting, outOfSeeds);
 		if (moved && !guide.isActive())
 		{
 			finishGuide();
@@ -628,9 +705,19 @@ public class FarmhandPlugin extends Plugin
 
 	private void finishGuide()
 	{
-		int planted = guide.countDone();
+		int harvested = guide.countHarvested();
+		int planted = guide.countDone() - harvested;
 		guide.stop();
-		alert("Run finished: " + planted + (planted == 1 ? " patch" : " patches") + " planted. Nice work!");
+		List<String> parts = new ArrayList<>();
+		if (planted > 0 || harvested == 0)
+		{
+			parts.add(planted + (planted == 1 ? " patch" : " patches") + " planted");
+		}
+		if (harvested > 0)
+		{
+			parts.add(harvested + (harvested == 1 ? " patch" : " patches") + " harvested");
+		}
+		alert("Run finished: " + String.join(", ", parts) + ". Nice work!");
 	}
 
 	/** Shows how to reach the current stop, or what to do once you're there. Client thread. */
@@ -656,7 +743,29 @@ public class FarmhandPlugin extends Plugin
 			boolean stump = RouteGuide.isStump(patch.getImplementation(), tracker.lastValue(patch));
 			boolean composted = compostLog.isComposted(patch);
 			boolean isProtected = compostLog.isProtected(patch);
-			guideOverlay.show(RouteGuide.task(stop, now, status, stump, composted, isProtected, harvestToNote()), true);
+			int toNote = harvestToNote();
+			if (!stop.getJob().isHarvestOnly() && RouteGuide.isHarvestOnly(stop, status, outOfSeeds))
+			{
+				stop = new RouteGuide.Stop(patch, stop.getTravel(), PatchJob.harvest(), stop.isClose());
+			}
+			setNoting(stop.getJob().isHarvestOnly() && toNote >= RouteGuide.WORTH_NOTING);
+			List<RunSetup.Entry> needed = toolsToTake(false);
+			List<RunSetup.Entry> extras = toolsToTake(true);
+			if (!needed.isEmpty())
+			{
+				guideOverlay.show("First take your " + names(needed) + " from the tool leprechaun"
+					+ (extras.isEmpty() ? "" : ". Also there: " + names(extras)), true);
+			}
+			else
+			{
+				if (!extras.isEmpty() && !toolTipSaid)
+				{
+					toolTipSaid = true;
+					chat("Also with the tool leprechaun: your " + names(extras) + "."
+						+ (extras.stream().anyMatch(e -> e.getItemIds()[0] == ItemID.FAIRY_ENCHANTED_SECATEURS) ? " Wear the secateurs: they still work, and save a slot." : ""));
+				}
+				guideOverlay.show(RouteGuide.task(stop, now, status, stump, composted, isProtected, toNote), true);
+			}
 			gardenerHighlight.show(config.highlightGardener() && RouteGuide.needsGardener(stop, status, stump, composted, isProtected)
 				? patch.getFarmer() : GardenerHighlight.NOBODY);
 			travelItemOverlay.setItems(Collections.emptySet());
@@ -678,6 +787,7 @@ public class FarmhandPlugin extends Plugin
 			{
 				way = "Use: " + travel.getName() + (travel.getNote() == null ? "" : ", " + travel.getNote());
 			}
+			setNoting(false);
 			guideOverlay.show(stop.isClose() ? "It's close: walk, and follow the arrow" : way, false);
 			Set<Integer> items = new HashSet<>();
 			if (travel != null && !stop.isClose())
@@ -691,6 +801,48 @@ public class FarmhandPlugin extends Plugin
 			gardenerHighlight.show(GardenerHighlight.NOBODY);
 		}
 		pointTo(place);
+	}
+
+	/**
+	 * Notices when you've planted your last seed, so the rest of the run is harvest only. Waits a moment first: the seed
+	 * can leave your inventory a tick before the patch shows it planted.
+	 */
+	private void checkSeeds(Holdings holdings)
+	{
+		if (guideSeeds.length == 0 || outOfSeeds)
+		{
+			return;
+		}
+		if (holdings.at(Holdings.Place.CARRIED, guideSeeds) > 0)
+		{
+			noSeedsSince = 0;
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (noSeedsSince == 0)
+		{
+			noSeedsSince = now;
+			executor.schedule(this::refresh, SEEDS_GONE_MS + 200, TimeUnit.MILLISECONDS);
+		}
+		else if (now - noSeedsSince >= SEEDS_GONE_MS)
+		{
+			outOfSeeds = true;
+			if (guide.getCurrent() != null)
+			{
+				chat("That was your last seed. The rest of the run is harvest only.");
+			}
+		}
+	}
+
+	/** Once you've noted your harvest, or walked off without it, a finished harvest only stop can move on. */
+	private void setNoting(boolean now)
+	{
+		boolean was = noting;
+		noting = now;
+		if (was && !now)
+		{
+			executor.execute(this::refresh);
+		}
 	}
 
 	/** How many loose grimy herbs and fruit you're carrying. Client thread. */
@@ -779,7 +931,9 @@ public class FarmhandPlugin extends Plugin
 			stopPacking();
 			String lacking = setup == null ? "" : setup.getEntries().stream().filter(e -> !e.isOptional() && e.getMissing() > 0)
 				.map(e -> e.getMissing() + " " + e.getName()).collect(Collectors.joining(", "));
-			alert(lacking.isEmpty() ? "You're packed. Good luck!" : "That's everything you own. Still missing: " + lacking + ".");
+			List<RunSetup.Entry> stored = setup == null ? Collections.emptyList() : setup.atLeprechaun();
+			alert((lacking.isEmpty() ? "You're packed." : "That's everything you own. Still missing: " + lacking + ".")
+				+ (stored.isEmpty() ? (lacking.isEmpty() ? " Good luck!" : "") : " Take your " + names(stored) + " from the tool leprechaun at your first patch."));
 			if (config.autoGuide() && setup != null)
 			{
 				startGuide(setup);
@@ -1108,6 +1262,7 @@ public class FarmhandPlugin extends Plugin
 				guide.getStops().forEach(s -> next.put(s.getPatch(), Travel.pick(s.getPatch(), choices.get(s.getPatch().getRegion().getRegionID()), holdings)));
 				ways = next;
 				owned = holdings;
+				checkSeeds(holdings);
 			}
 			bankHelper.setSetup(setup);
 			updatePacking(setup);
@@ -1119,7 +1274,7 @@ public class FarmhandPlugin extends Plugin
 			patchOverlay.setRuns(statuses);
 			timersOverlay.setRuns(statuses, planner);
 			PanelState state = new PanelState(statuses, contract, contractUnlocked, seedsMissing, choice, setup, templates.all(),
-				kit.getItems().size(), banked, seedWarnings, holdings, packing, config.payForProtection(), config.chopTrees(), guide, guideOverlay.getInstruction(), stock.isBankKnown(), stock.isVaultKnown());
+				kit.getItems().size(), banked, seedWarnings, holdings, packing, config.payForProtection(), config.chopTrees(), config.harvestOnly(), guide, guideOverlay.getInstruction(), stock.isBankKnown(), stock.isVaultKnown());
 			SwingUtilities.invokeLater(() -> currentPanel.update(state));
 		}
 		catch (RuntimeException e)
@@ -1193,7 +1348,7 @@ public class FarmhandPlugin extends Plugin
 		for (RunStatus run : planner.statuses())
 		{
 			if (run.getType() != RunType.COMPOST && run.getDue() > 0
-				&& PlantingPlan.coverage(run.getType(), planner.getCrops(run.getType()), level, run.getDue(), holdings) > 0)
+				&& (config.harvestOnly() || PlantingPlan.coverage(run.getType(), planner.getCrops(run.getType()), level, run.getDue(), holdings) > 0))
 			{
 				parts.add(new Template.Part(run.getType(), Collections.emptyList(), null));
 			}
@@ -1231,15 +1386,25 @@ public class FarmhandPlugin extends Plugin
 		RunSetup.Options options = setupOptions(compost);
 		PlantingPlan plan = PlantingPlan.of(type, picks, level, patches.size(), holdings);
 		int covered = PlantingPlan.coverage(type, picks, level, patches.size(), holdings);
+		// Patches with something to pick or clear, for when there's nothing (or not enough) to plant in them
+		List<FarmingPatch> ripe = due.stream().filter(v -> v.getStatus() == PatchStatus.READY || v.getStatus() == PatchStatus.DEAD)
+			.map(PatchView::getPatch).collect(Collectors.toList());
+		if (!ripe.isEmpty() && (options.isHarvestOnly() || stock.isBankKnown() && covered == 0))
+		{
+			return RunSetup.harvest(type, ripe, options.isHarvestOnly() ? null : PlantingPlan.warning(type, 0, patches.size()) + ", so this is a harvest run.",
+				options, holdings);
+		}
 		String warning = null;
 		if (plan != null && stock.isBankKnown() && covered < patches.size())
 		{
 			warning = PlantingPlan.warning(type, covered, patches.size()) + ".";
 			if (covered > 0)
 			{
-				// Not enough for everywhere: go where the walk is shortest
-				patches = Travel.quickest(patches, covered, options.getTravelChoices(), holdings);
-				warning += " Quickest to reach: " + patches.stream().map(p -> p.getRegion().getName()).distinct().collect(Collectors.joining(", ")) + ".";
+				// Not enough for everywhere: the quickest empty patches, and everything with a harvest. Seeds go in the first patches you reach
+				List<FarmingPatch> quickest = Travel.quickest(patches, covered, options.getTravelChoices(), holdings);
+				patches = patches.stream().filter(p -> quickest.contains(p) || ripe.contains(p)).collect(Collectors.toList());
+				warning += ripe.size() > covered ? " Plants the first " + covered + " on the way, then it's harvest only."
+					: " Quickest to reach: " + patches.stream().map(p -> p.getRegion().getName()).distinct().collect(Collectors.joining(", ")) + ".";
 			}
 			else if (picks.size() > 1)
 			{
@@ -1252,6 +1417,11 @@ public class FarmhandPlugin extends Plugin
 		}
 		Set<FarmingPatch> going = new HashSet<>(patches);
 		int toClear = (int) due.stream().filter(v -> going.contains(v.getPatch()) && v.getStatus() != PatchStatus.EMPTY).count();
+		if (covered > 0 && stock.isBankKnown())
+		{
+			// Only the patches you replant need clearing
+			toClear = Math.min(toClear, covered);
+		}
 		return RunSetup.of(type, patches, toClear, plan, warning, options, holdings);
 	}
 
@@ -1286,6 +1456,7 @@ public class FarmhandPlugin extends Plugin
 			.payForProtection(config.payForProtection())
 			.payToClear(config.payToClear())
 			.chopTrees(config.chopTrees())
+			.harvestOnly(config.harvestOnly())
 			.bringTools(config.bringTools())
 			.needsRake(!flag(KEY_NO_RAKE))
 			.needsDibber(!flag(KEY_NO_DIBBER))

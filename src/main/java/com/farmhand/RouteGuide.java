@@ -75,6 +75,8 @@ public class RouteGuide
 
 	private volatile List<Stop> stops = Collections.emptyList();
 	private final Set<Stop> done = Collections.synchronizedSet(new HashSet<>());
+	/** Finished stops where nothing was planted. */
+	private final Set<Stop> harvestedOnly = Collections.synchronizedSet(new HashSet<>());
 	private final Set<Stop> skipped = Collections.synchronizedSet(new HashSet<>());
 	@Getter
 	@Nullable
@@ -164,6 +166,7 @@ public class RouteGuide
 	void start(List<Stop> plan)
 	{
 		done.clear();
+		harvestedOnly.clear();
 		skipped.clear();
 		stops = new ArrayList<>(plan);
 		current = plan.isEmpty() ? null : plan.get(0);
@@ -200,6 +203,23 @@ public class RouteGuide
 	/** A patch counts as finished once it's planted and, where it matters, composted and paid for. Marks those as done, wherever they are on the route. Returns true if you should now go somewhere else (or have finished). */
 	boolean update(Function<FarmingPatch, PatchStatus> status, Predicate<FarmingPatch> composted, Predicate<FarmingPatch> isProtected)
 	{
+		return update(status, composted, isProtected, p -> false, false);
+	}
+
+	/**
+	 * @param checked whether a patch that needs its health checked has had it
+	 * @param noting you're still at the current stop with a harvest to note, so a harvest only stop waits for that
+	 */
+	boolean update(Function<FarmingPatch, PatchStatus> status, Predicate<FarmingPatch> composted, Predicate<FarmingPatch> isProtected,
+		Predicate<FarmingPatch> checked, boolean noting)
+	{
+		return update(status, composted, isProtected, checked, noting, false);
+	}
+
+	/** @param outOfSeeds you've planted your last seed, so patches not planted yet only need harvesting */
+	boolean update(Function<FarmingPatch, PatchStatus> status, Predicate<FarmingPatch> composted, Predicate<FarmingPatch> isProtected,
+		Predicate<FarmingPatch> checked, boolean noting, boolean outOfSeeds)
+	{
 		Stop before = current;
 		if (before == null)
 		{
@@ -207,11 +227,22 @@ public class RouteGuide
 		}
 		for (Stop stop : stops)
 		{
-			if (status.apply(stop.getPatch()) == PatchStatus.GROWING
-				&& (!stop.getJob().isCompost() || composted.test(stop.getPatch()))
-				&& (stop.getJob().getPayment() == null || isProtected.test(stop.getPatch())))
+			PatchStatus now = status.apply(stop.getPatch());
+			boolean finished;
+			boolean harvestOnly = isHarvestOnly(stop, now, outOfSeeds);
+			if (harvestOnly)
 			{
-				done.add(stop);
+				finished = harvested(stop, now, checked) && !(noting && stop == before && now == PatchStatus.EMPTY);
+			}
+			else
+			{
+				finished = now == PatchStatus.GROWING
+					&& (!stop.getJob().isCompost() || composted.test(stop.getPatch()))
+					&& (stop.getJob().getPayment() == null || isProtected.test(stop.getPatch()));
+			}
+			if (finished && done.add(stop) && harvestOnly)
+			{
+				harvestedOnly.add(stop);
 			}
 		}
 		if (done.contains(before))
@@ -243,10 +274,32 @@ public class RouteGuide
 		return done.size();
 	}
 
+	int countHarvested()
+	{
+		return harvestedOnly.size();
+	}
+
+	/** Whether there's nothing to plant at a stop: it was planned that way, or your seeds ran out before you planted it. */
+	static boolean isHarvestOnly(Stop stop, PatchStatus now, boolean outOfSeeds)
+	{
+		return stop.getJob().isHarvestOnly() || outOfSeeds && now != PatchStatus.GROWING;
+	}
+
+	/** A harvest only stop is finished once it's picked or cleared, or for trees and bushes, once its health is checked. */
+	private static boolean harvested(Stop stop, PatchStatus now, Predicate<FarmingPatch> checked)
+	{
+		return now == PatchStatus.EMPTY || now == PatchStatus.GROWING
+			|| now == PatchStatus.READY && stop.getPatch().getImplementation().isHealthCheckRequired() && checked.test(stop.getPatch());
+	}
+
 	/** What to do at a patch, in plain words. */
 	static String task(Stop stop, @Nullable PatchPrediction now, PatchStatus status, boolean stump, boolean composted, boolean isProtected, int toNote)
 	{
 		PatchJob job = stop.getJob();
+		if (job.isHarvestOnly())
+		{
+			return harvestOnly(stop, now, status, toNote);
+		}
 		boolean needsCompost = job.isCompost() && !composted;
 		switch (status)
 		{
@@ -272,6 +325,30 @@ public class RouteGuide
 					return "Planted. Now add compost";
 				}
 				return job.getPayment() != null && !isProtected ? "Planted. Now pay the gardener " + job.getPayment() + " to protect it" : "Growing";
+		}
+	}
+
+	/** What to do where there's nothing to plant. */
+	private static String harvestOnly(Stop stop, @Nullable PatchPrediction now, PatchStatus status, int toNote)
+	{
+		switch (status)
+		{
+			case READY:
+				if (stop.getPatch().getImplementation().isHealthCheckRequired())
+				{
+					return stop.getPatch().getImplementation() == PatchImplementation.FRUIT_TREE ? "Check its health, and pick the fruit" : "Check its health";
+				}
+				return harvest(stop, now);
+			case DEAD:
+				return "Clear the dead crop with your spade";
+			case DISEASED:
+				return "Cure it with plant cure, or leave it";
+			case EMPTY:
+				return toNote >= WORTH_NOTING ? "Use your harvest on the tool leprechaun to note it (" + toNote + " items)" : "Done here, nothing to plant";
+			case GROWING:
+				return "Growing";
+			default:
+				return "Check the patch";
 		}
 	}
 

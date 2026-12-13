@@ -105,6 +105,12 @@ public interface FarmhandConfig extends Config
 		return false;
 	}
 
+	@ConfigItem(keyName = "harvestOnly", name = "Harvest only", description = "Pick what's ready and clear dead crops, but plant nothing. A run you have no seeds for is harvest only anyway", section = setupSection, position = 8)
+	default boolean harvestOnly()
+	{
+		return false;
+	}
+
 	@ConfigItem(keyName = "includeKit", name = "Include my kit", description = "Add the gear you saved with Save my kit to every setup", section = setupSection, position = 5)
 	default boolean includeKit()
 	{

@@ -55,7 +55,7 @@ While you're packing:
 
 | Colour | Meaning |
 |---|---|
-| Green | You have it, or the tool leprechaun is holding it for you |
+| Green | You have it, or the tool leprechaun is holding it for you (take it out at your first patch: the guide reminds you) |
 | Orange | You own it. The line underneath says where it is |
 | Red | You don't have enough |
 | Grey | Handy, but the run works without it |
@@ -85,6 +85,8 @@ A box on your screen shows one stop at a time. The same step is at the top of th
 
 - **On the way,** it names the teleport to use, and which destination to choose if it has several, and highlights it in your inventory. The next patch is pinned on your world map.
 - **At the patch,** it tells you what to do, such as "Pick the herbs" and then "Add compost, then plant Toadflax". An arrow points at the patch.
+- **Tools left with the tool leprechaun,** such as your spade, rake and seed dibber, are named in chat when the guide starts. At your first patch it tells you to take them out before anything else. Your magic secateurs and bottomless bucket get a reminder too, but they don't hold you up: buckets of compost do the bucket's job.
+- **Magic secateurs** work worn as well as in your inventory. Wear them to save a slot.
 - **After picking herbs or fruit,** it reminds you to have the tool leprechaun note them, so your inventory doesn't fill up.
 - **At trees,** it takes you through each step: check the health, clear the old tree, add compost and plant.
 - **When you need to pay the gardener,** they're outlined in **blue** and named on your minimap, so you can find them if they've wandered off.
@@ -132,7 +134,9 @@ Open the second box in Setup:
 - **One seed** uses only that seed.
 - **Choose several seeds...** lets you tick the only seeds you want used, for example Ranarr, Toadflax and Snapdragon. Farmhand fills your patches from those, highest level first, and never touches the rest.
 
-**When your seeds run short,** Setup says how many patches you can fill, and picks the ones that are quickest to reach with the teleports you own. If you run out completely, it says so before you leave the bank.
+**When your seeds run short,** Setup says how many patches you can fill. You still go to every patch with something to pick: your seeds go in the first patches you reach, and once your last seed is planted, the rest of the run is harvest only. Chat tells you when that happens.
+
+**With no seeds at all,** a run with something ready becomes a **harvest run**: pick what's ready, clear what died, plant nothing. The list asks for your spade (for dead crops) and your magic secateurs. To do this on purpose with seeds in your bank, tick **Harvest only, don't plant** in Setup.
 
 For trees, it counts **saplings**. If you have seeds that still need potting, it tells you.
 
@@ -189,6 +193,7 @@ The number is the **least** you'll get. It counts the smallest possible harvest 
 | Pay to protect | Adds gardener payments, and a reminder at each patch |
 | Pay to clear trees | Adds 200 coins for each old tree. Turn it off to chop them all yourself |
 | Chop trees for roots | Chop trees and hardwoods yourself. The same as the tick box in Setup |
+| Harvest only | Pick and clear, but plant nothing. The same as the tick box in Setup |
 | Bring tools | Adds your spade, rake, dibber and secateurs |
 | Suggest teleports | Adds teleports |
 | Include my kit | Adds your saved kit |
@@ -214,7 +219,9 @@ The number is the **least** you'll get. It counts the smallest possible harvest 
 
 **I forgot the compost or the payment?** It stays on that patch and reminds you. Press **Skip** if you don't want to.
 
-**I don't have enough seeds?** It goes to the patches that are quickest to reach, and tells you which.
+**I don't have enough seeds?** It plants in the first patches you reach, then harvests the rest. Empty patches you can't fill are left out.
+
+**I have no seeds, but my herbs are ready?** Press **Start** anyway. It's a harvest run: you need your spade, and the guide moves on as soon as each patch is picked (after you note the herbs, if you're carrying a lot). Trees and bushes are done once you've checked their health.
 
 **I don't own the teleport it suggests?** Click the teleport in Setup to choose another, or go your usual way. The guide still works.
 

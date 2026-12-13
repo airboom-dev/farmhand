@@ -51,6 +51,7 @@ class PanelState
 	boolean packing;
 	boolean payToProtect;
 	boolean chopTrees;
+	boolean harvestOnly;
 	RouteGuide guide;
 	/** The current step of the guide. */
 	String guideText;
