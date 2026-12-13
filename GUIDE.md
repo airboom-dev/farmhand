@@ -87,6 +87,7 @@ A box on your screen shows one stop at a time. The same step is at the top of th
 - **At the patch,** it tells you what to do, such as "Pick the herbs" and then "Add compost, then plant Toadflax". An arrow points at the patch.
 - **After picking herbs or fruit,** it reminds you to have the tool leprechaun note them, so your inventory doesn't fill up.
 - **At trees,** it takes you through each step: check the health, clear the old tree, add compost and plant.
+- **When you need to pay the gardener,** they're outlined in **blue** and named on your minimap, so you can find them if they've wandered off.
 - **Once a patch is finished,** it moves on by itself. If you forget the compost or the payment, it stays and reminds you. Press **Skip** to move on without it, or set **Compost** to None in the settings.
 
 It starts with the patches where you're standing, then goes by the shortest walk from the teleports you own. Patches close together are done in one go, such as Falador Park and Taverley.
@@ -192,10 +193,11 @@ The number is the **least** you'll get. It counts the smallest possible harvest 
 | Suggest teleports | Adds teleports |
 | Include my kit | Adds your saved kit |
 | Ignore locked patches | Leaves out patches you haven't unlocked |
-| Highlight patches | Outlines patches that need you: green is ready, yellow is empty, orange is diseased, red is dead |
+| Highlight patches | Outlines patches that need you: green is ready, yellow is empty, orange is diseased, red is dead. The patch you're being guided to has a thicker, filled outline |
 | Highlight bank and vault | Puts the numbers on items you still need |
 | Start the guide for me | Starts the guide once you're packed, or when you log in ready to go |
 | Remind me to note harvest | Adds a step after picking herbs or fruit |
+| Highlight the gardener | Outlines the gardener in blue when you need to pay them |
 | Arrow and map pin | Points at the next patch while you're being guided |
 | Show run timers | A small timer list on your game screen |
 
@@ -241,7 +243,11 @@ The number is the **least** you'll get. It counts the smallest possible harvest 
 
 **A patch I can use says "Locked".** Please report it, with the patch name. Until it's fixed, turn off **Ignore locked patches**.
 
-**It suggested a spell or home teleport I can't use.** Farmhand doesn't know which spellbook you're on. Click the teleport in Setup and choose another.
+**I'm not on the standard spellbook.** Farmhand notices, and suggests something else for Lumbridge and Varrock, such as an amulet of glory to Draynor Village.
+
+**A teleport destination isn't unlocked for me.** For the pendant of ates, Farmhand knows which statues you've activated and suggests something else, such as fairy ring AIS for Auburnvale. To unlock Nemus Retreat, click **Activate** on the statue of ates just south of the town, about 45 tiles south of the tree patch. It has no requirements.
+
+**I want a different teleport for a place.** Click the teleport in Setup and choose another. During a run, the guide switches to it straight away.
 
 **A patch is wrong, or something is missing.** Please open an issue on the plugin's GitHub page with the patch name and what you expected.
 

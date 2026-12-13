@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -196,6 +197,9 @@ public class FarmhandPlugin extends Plugin
 	private TravelItemOverlay travelItemOverlay;
 
 	@Inject
+	private GardenerHighlight gardenerHighlight;
+
+	@Inject
 	private PatchPlaces places;
 
 	@Inject
@@ -217,6 +221,9 @@ public class FarmhandPlugin extends Plugin
 	private WorldPoint pinned;
 	private WorldMapPoint mapPin;
 	private boolean arrowShown;
+	/** How to reach each stop of the guide now, with your latest teleport choices and spellbook. */
+	private volatile Map<FarmingPatch, Travel> ways = Collections.emptyMap();
+	private volatile Holdings owned = new Holdings();
 	/** The setup last shown in the panel. */
 	private volatile RunSetup lastSetup;
 	private FarmhandPanel panel;
@@ -260,6 +267,7 @@ public class FarmhandPlugin extends Plugin
 		overlayManager.add(guideOverlay);
 		overlayManager.add(travelItemOverlay);
 		bankHelper.register();
+		clientThread.invokeLater(gardenerHighlight::register);
 		loadAccount();
 		resetAlertState();
 		clientThread.invokeLater(() ->
@@ -295,6 +303,7 @@ public class FarmhandPlugin extends Plugin
 		clientThread.invokeLater(() ->
 		{
 			bankHelper.unregister();
+			gardenerHighlight.unregister();
 			pointTo(null);
 			patchOverlay.clear();
 		});
@@ -632,6 +641,7 @@ public class FarmhandPlugin extends Plugin
 		if (stop == null || player == null)
 		{
 			travelItemOverlay.setItems(Collections.emptySet());
+			gardenerHighlight.show(GardenerHighlight.NOBODY);
 			pointTo(null);
 			return;
 		}
@@ -642,15 +652,32 @@ public class FarmhandPlugin extends Plugin
 		if (there)
 		{
 			PatchPrediction now = tracker.predictPatch(patch);
-			guideOverlay.show(RouteGuide.task(stop, now, RunPlanner.statusOf(now, Instant.now().getEpochSecond()),
-				RouteGuide.isStump(patch.getImplementation(), tracker.lastValue(patch)), compostLog.isComposted(patch), compostLog.isProtected(patch), harvestToNote()), true);
+			PatchStatus status = RunPlanner.statusOf(now, Instant.now().getEpochSecond());
+			boolean stump = RouteGuide.isStump(patch.getImplementation(), tracker.lastValue(patch));
+			boolean composted = compostLog.isComposted(patch);
+			boolean isProtected = compostLog.isProtected(patch);
+			guideOverlay.show(RouteGuide.task(stop, now, status, stump, composted, isProtected, harvestToNote()), true);
+			gardenerHighlight.show(config.highlightGardener() && RouteGuide.needsGardener(stop, status, stump, composted, isProtected)
+				? patch.getFarmer() : GardenerHighlight.NOBODY);
 			travelItemOverlay.setItems(Collections.emptySet());
 		}
 		else
 		{
-			Travel travel = stop.getTravel();
-			String way = travel == null ? "Go to " + stop.getPlace() + " your usual way"
-				: "Use: " + travel.getName() + (travel.getNote() == null ? "" : ", " + travel.getNote());
+			Map<FarmingPatch, Travel> now = ways;
+			Travel travel = now.containsKey(patch) ? now.get(patch) : stop.getTravel();
+			String way;
+			if (travel == null)
+			{
+				way = "Go to " + stop.getPlace() + " your usual way";
+			}
+			else if (!travel.isOwned(owned))
+			{
+				way = "Go to " + stop.getPlace() + " your usual way. Quickest: " + travel.getName();
+			}
+			else
+			{
+				way = "Use: " + travel.getName() + (travel.getNote() == null ? "" : ", " + travel.getNote());
+			}
 			guideOverlay.show(stop.isClose() ? "It's close: walk, and follow the arrow" : way, false);
 			Set<Integer> items = new HashSet<>();
 			if (travel != null && !stop.isClose())
@@ -661,6 +688,7 @@ public class FarmhandPlugin extends Plugin
 				}
 			}
 			travelItemOverlay.setItems(items);
+			gardenerHighlight.show(GardenerHighlight.NOBODY);
 		}
 		pointTo(place);
 	}
@@ -909,6 +937,7 @@ public class FarmhandPlugin extends Plugin
 		{
 			contractTracker.updateFromVarbits();
 			changed |= stock.updateLeprechaun();
+			changed |= stock.updateSpellbook();
 		}
 		if (changed)
 		{
@@ -1072,6 +1101,14 @@ public class FarmhandPlugin extends Plugin
 				&& holdings.owned(wanted.getPlantItem()) + holdings.owned(wanted.getUnpotted()) < wanted.getSeedsPerPatch();
 
 			lastSetup = setup;
+			if (guide.isActive())
+			{
+				Map<Integer, String> choices = planner.travelChoices();
+				Map<FarmingPatch, Travel> next = new HashMap<>();
+				guide.getStops().forEach(s -> next.put(s.getPatch(), Travel.pick(s.getPatch(), choices.get(s.getPatch().getRegion().getRegionID()), holdings)));
+				ways = next;
+				owned = holdings;
+			}
 			bankHelper.setSetup(setup);
 			updatePacking(setup);
 			updateGuide();

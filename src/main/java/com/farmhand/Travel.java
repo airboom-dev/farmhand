@@ -34,6 +34,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 import lombok.Getter;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 
 /**
  * Ways to reach a patch. Each place lists its options in order of preference, and the first one you own is
@@ -64,13 +65,17 @@ public enum Travel
 	WEALTH_EXCHANGE(66, "Ring of wealth", "choose Grand Exchange, then walk east to the palace", Ids.WEALTH),
 	LUMBRIDGE_SPELL(30, "Lumbridge teleport spell", null, any(ItemID.LAWRUNE), any(ItemID.AIRRUNE), any(ItemID.EARTHRUNE)),
 	LUMBRIDGE_HOME(30, "Home teleport", "from the standard spellbook"),
+	GLORY_DRAYNOR(88, "Amulet of glory", "choose Draynor Village, then walk east to Lumbridge", any(ItemID.AMULET_OF_GLORY_1, ItemID.AMULET_OF_GLORY_2,
+		ItemID.AMULET_OF_GLORY_3, ItemID.AMULET_OF_GLORY_4, ItemID.AMULET_OF_GLORY_5, ItemID.AMULET_OF_GLORY_6, ItemID.TRAIL_AMULET_OF_GLORY_1,
+		ItemID.TRAIL_AMULET_OF_GLORY_2, ItemID.TRAIL_AMULET_OF_GLORY_3, ItemID.TRAIL_AMULET_OF_GLORY_4, ItemID.TRAIL_AMULET_OF_GLORY_5,
+		ItemID.TRAIL_AMULET_OF_GLORY_6, ItemID.AMULET_OF_GLORY_INF)),
 	TAVERLEY(43, "Taverley teleport", null, any(ItemID.NZONE_TELETAB_TAVERLEY)),
 	WEALTH_TAVERLEY(63, "Ring of wealth", "choose Falador Park, then walk north-west to Taverley", Ids.WEALTH),
 	SLAYER_RING(20, "Slayer ring", "choose Stronghold Slayer Cave", any(ItemID.SLAYER_RING_1, ItemID.SLAYER_RING_2, ItemID.SLAYER_RING_3, ItemID.SLAYER_RING_4,
 		ItemID.SLAYER_RING_5, ItemID.SLAYER_RING_6, ItemID.SLAYER_RING_7, ItemID.SLAYER_RING_8, ItemID.SLAYER_RING_ETERNAL)),
 	ROYAL_SEED_POD(50, "Royal seed pod", "lands at the Grand Tree", any(ItemID.MM2_ROYAL_SEED_POD)),
-	SPIRIT_TREE_STRONGHOLD(25, "Spirit tree", "choose Gnome Stronghold"),
-	SPIRIT_TREE_VILLAGE(60, "Spirit tree", "choose Tree Gnome Village, then ask Elkoy to lead you out"),
+	SPIRIT_TREE_STRONGHOLD(25, "Spirit tree", "at the Grand Exchange or Tree Gnome Village: choose Gnome Stronghold"),
+	SPIRIT_TREE_VILLAGE(60, "Spirit tree", "at the Grand Tree in the Gnome Stronghold or at the Grand Exchange: choose Tree Gnome Village, then ask Elkoy to lead you out of the maze"),
 	BRIMHAVEN(35, "Brimhaven teleport", null, any(ItemID.NZONE_TELETAB_BRIMHAVEN)),
 	CHARTER_BRIMHAVEN(70, "Charter ship", "to Brimhaven, from Catherby or any other port", any(ItemID.COINS)),
 	VARROCK(35, "Varrock teleport", null, any(ItemID.POH_TABLET_VARROCKTELEPORT)),
@@ -79,7 +84,8 @@ public enum Travel
 		ItemID.MOURNING_TELEPORT_CRYSTAL_4, ItemID.MOURNING_TELEPORT_CRYSTAL_5, ItemID.PRIF_TELEPORT_CRYSTAL)),
 	DIGSITE_PENDANT(55, "Digsite pendant", "choose Fossil Island", any(ItemID.NECKLACE_OF_DIGSITE_1, ItemID.NECKLACE_OF_DIGSITE_2, ItemID.NECKLACE_OF_DIGSITE_3,
 		ItemID.NECKLACE_OF_DIGSITE_4, ItemID.NECKLACE_OF_DIGSITE_5)),
-	ATES_AUBURNVALE(45, "Pendant of ates", "choose Nemus Retreat", any(ItemID.PENDANT_OF_ATES)),
+	ATES_AUBURNVALE(45, "Pendant of ates", "choose Nemus Retreat, then walk north", any(ItemID.PENDANT_OF_ATES)),
+	FAIRY_RING_AUBURNVALE(62, "Fairy ring", "code AIS, then walk west"),
 	ATES_KASTORI(29, "Pendant of ates", "choose Kastori", any(ItemID.PENDANT_OF_ATES));
 
 	private static class Ids
@@ -124,7 +130,7 @@ public enum Travel
 
 	public boolean isFairyRing()
 	{
-		return this == QUEST_CAPE;
+		return this == QUEST_CAPE || this == FAIRY_RING_AUBURNVALE;
 	}
 
 	/** The options for a patch, best first. Empty if there's no handy item for it. */
@@ -157,7 +163,7 @@ public enum Travel
 			case 6192: // Civitas illa Fortis
 				return Arrays.asList(QUETZAL_WHISTLE, QUEST_CAPE);
 			case 12594: // Lumbridge tree
-				return Arrays.asList(LUMBRIDGE, LUMBRIDGE_HOME, LUMBRIDGE_SPELL);
+				return Arrays.asList(LUMBRIDGE, LUMBRIDGE_HOME, LUMBRIDGE_SPELL, GLORY_DRAYNOR);
 			case 12854: // Varrock tree
 				return Arrays.asList(VARROCK, WEALTH_EXCHANGE, VARROCK_SPELL);
 			case 11573: // Taverley tree
@@ -174,7 +180,7 @@ public enum Travel
 			case 15008: // Fossil Island, underwater
 				return Collections.singletonList(DIGSITE_PENDANT);
 			case 5427: // Auburnvale
-				return Collections.singletonList(ATES_AUBURNVALE);
+				return Arrays.asList(ATES_AUBURNVALE, FAIRY_RING_AUBURNVALE);
 			case 5423: // Kastori
 				return Collections.singletonList(ATES_KASTORI);
 			default:
@@ -182,8 +188,40 @@ public enum Travel
 		}
 	}
 
-	private boolean isOwned(Holdings holdings)
+	/** Destinations that only work once you've activated their statue of ates. */
+	static final int[] UNLOCKS = {VarbitID.PENDANT_OF_ATES_AUBURN_FOUND, VarbitID.PENDANT_OF_ATES_TLATI_FOUND};
+
+	private int unlockVarbit()
 	{
+		switch (this)
+		{
+			case ATES_AUBURNVALE:
+				return VarbitID.PENDANT_OF_ATES_AUBURN_FOUND;
+			case ATES_KASTORI:
+				return VarbitID.PENDANT_OF_ATES_TLATI_FOUND;
+			default:
+				return -1;
+		}
+	}
+
+	/** Spells from the standard spellbook, which can't be cast from the others. */
+	private boolean needsStandardSpellbook()
+	{
+		return this == VARROCK_SPELL || this == LUMBRIDGE_SPELL || this == LUMBRIDGE_HOME;
+	}
+
+	/** You have everything it needs, and can cast it if it's a spell. */
+	boolean isOwned(Holdings holdings)
+	{
+		if (needsStandardSpellbook() && holdings.getSpellbook() > Holdings.STANDARD_SPELLBOOK)
+		{
+			return false;
+		}
+		int unlock = unlockVarbit();
+		if (unlock != -1 && !holdings.isUnlocked(unlock))
+		{
+			return false;
+		}
 		return Arrays.stream(items).allMatch(ids -> holdings.owned(ids) >= (ids[0] == ItemID.COINS ? CHARTER_FARE : 1));
 	}
 

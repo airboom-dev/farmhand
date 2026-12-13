@@ -46,7 +46,34 @@ public class Holdings
 		private final String label;
 	}
 
+	/** The standard spellbook, as the game numbers it. */
+	static final int STANDARD_SPELLBOOK = 0;
+
 	private final Map<Place, Map<Integer, Integer>> places = new EnumMap<>(Place.class);
+	/** Which spellbook you're on, or -1 if that isn't known yet. */
+	@Getter
+	private int spellbook = -1;
+
+	/** Teleport destinations you've unlocked, by the varbit that records it. Null until the game has been read. */
+	private java.util.Set<Integer> unlocked;
+
+	public Holdings unlocked(java.util.Set<Integer> varbits)
+	{
+		this.unlocked = varbits;
+		return this;
+	}
+
+	/** Whether a destination is unlocked. Assumed so until the game has been read. */
+	public boolean isUnlocked(int varbit)
+	{
+		return unlocked == null || unlocked.contains(varbit);
+	}
+
+	public Holdings spellbook(int spellbook)
+	{
+		this.spellbook = spellbook;
+		return this;
+	}
 
 	public Holdings put(Place place, Map<Integer, Integer> counts)
 	{

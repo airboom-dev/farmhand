@@ -2,6 +2,7 @@ package com.farmhand;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.runelite.api.Experience;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import org.junit.Test;
 
 public class PlanningTest
@@ -703,5 +705,76 @@ public class PlanningTest
 		Holdings some = in(Holdings.Place.CARRIED, ItemID.TOADFLAX_SEED, 1).put(Holdings.Place.BANK, Collections.singletonMap(ItemID.TOADFLAX_SEED, 9));
 		assertFalse("more in the bank", RunSetup.of(RunType.HERB, herbs, 0, plan, ALL, some).isReadyToGo());
 		assertTrue("that's all you own", RunSetup.of(RunType.HERB, herbs, 0, plan, ALL, in(Holdings.Place.CARRIED, ItemID.TOADFLAX_SEED, 1)).isReadyToGo());
+	}
+
+	@Test
+	public void gardenerStandsOutOnlyWhenYouNeedToPay()
+	{
+		FarmingPatch varrock = patch(PatchImplementation.TREE, 12854);
+		RouteGuide.Stop paying = new RouteGuide.Stop(varrock, null, new PatchJob("Magic", true, "25 Coconut", true), false);
+		assertTrue("to clear the old tree", RouteGuide.needsGardener(paying, PatchStatus.READY, false, false, false));
+		assertFalse("nothing to pay for yet", RouteGuide.needsGardener(paying, PatchStatus.EMPTY, false, false, false));
+		assertFalse("compost comes first", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, false, false));
+		assertTrue("to protect the new one", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, true, false));
+		assertFalse("already paid", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, true, true));
+
+		RouteGuide.Stop chopping = new RouteGuide.Stop(varrock, null, new PatchJob("Magic", true, null, false), false);
+		assertFalse("you're chopping it yourself", RouteGuide.needsGardener(chopping, PatchStatus.READY, false, false, false));
+		assertFalse("not paying to protect it", RouteGuide.needsGardener(chopping, PatchStatus.GROWING, false, true, false));
+		for (PatchImplementation type : new PatchImplementation[]{PatchImplementation.TREE, PatchImplementation.FRUIT_TREE, PatchImplementation.HARDWOOD_TREE, PatchImplementation.REDWOOD})
+		{
+			patches(type).forEach(p -> assertNotEquals(p + " has a gardener", -1, p.getFarmer()));
+		}
+	}
+
+	@Test
+	public void otherSpellbooksGetATeleportTheyCanUse()
+	{
+		FarmingPatch lumbridge = patch(PatchImplementation.TREE, 12594);
+		FarmingPatch varrock = patch(PatchImplementation.TREE, 12854);
+		Holdings standard = in(Holdings.Place.BANK, ItemID.AMULET_OF_GLORY_4, 1, ItemID.RING_OF_WEALTH_5, 1).spellbook(Holdings.STANDARD_SPELLBOOK);
+		assertEquals(Travel.LUMBRIDGE_HOME, Travel.pick(lumbridge, null, standard));
+		Holdings arceuus = in(Holdings.Place.BANK, ItemID.AMULET_OF_GLORY_4, 1, ItemID.RING_OF_WEALTH_5, 1, ItemID.LAWRUNE, 50, ItemID.AIRRUNE, 500,
+			ItemID.FIRERUNE, 500, ItemID.EARTHRUNE, 500).spellbook(3);
+		assertEquals(Travel.GLORY_DRAYNOR, Travel.pick(lumbridge, null, arceuus));
+		assertEquals("runes are no use on Arceuus", Travel.WEALTH_EXCHANGE, Travel.pick(varrock, null, arceuus));
+		assertEquals("not known yet, so assume it works", Travel.LUMBRIDGE_HOME, Travel.pick(lumbridge, null, new Holdings()));
+	}
+
+	@Test
+	public void auburnvaleHasAFairyRingToo()
+	{
+		FarmingPatch auburnvale = patch(PatchImplementation.TREE, 5427);
+		assertEquals(Travel.ATES_AUBURNVALE, Travel.pick(auburnvale, null, in(Holdings.Place.BANK, ItemID.PENDANT_OF_ATES, 1)));
+		assertEquals("no pendant", Travel.FAIRY_RING_AUBURNVALE, Travel.pick(auburnvale, null, NOTHING));
+		assertEquals("chosen in Setup", Travel.FAIRY_RING_AUBURNVALE, Travel.pick(auburnvale, "FAIRY_RING_AUBURNVALE", in(Holdings.Place.BANK, ItemID.PENDANT_OF_ATES, 1)));
+		assertTrue(Travel.FAIRY_RING_AUBURNVALE.isFairyRing());
+	}
+
+	@Test
+	public void lockedAtesStatuesAreSkipped()
+	{
+		FarmingPatch auburnvale = patch(PatchImplementation.TREE, 5427);
+		Holdings pendant = in(Holdings.Place.BANK, ItemID.PENDANT_OF_ATES, 1);
+		assertEquals(Travel.FAIRY_RING_AUBURNVALE, Travel.pick(auburnvale, null, pendant.unlocked(Collections.emptySet())));
+		Holdings activated = in(Holdings.Place.BANK, ItemID.PENDANT_OF_ATES, 1).unlocked(Collections.singleton(VarbitID.PENDANT_OF_ATES_AUBURN_FOUND));
+		assertEquals(Travel.ATES_AUBURNVALE, Travel.pick(auburnvale, null, activated));
+	}
+
+	@Test
+	public void treeGnomeVillageComesAfterTheStronghold()
+	{
+		Map<FarmingPatch, PatchJob> visits = new LinkedHashMap<>();
+		patches(PatchImplementation.FRUIT_TREE).forEach(p -> visits.put(p, new PatchJob("Palm", true, null, true)));
+		Holdings ways = in(Holdings.Place.BANK, ItemID.SLAYER_RING_8, 1, ItemID.MOURNING_TELEPORT_CRYSTAL_2, 1, ItemID.SAILORS_AMULET, 1, ItemID.COINS, 9000, ItemID.PENDANT_OF_ATES, 1);
+		List<RouteGuide.Stop> route = RouteGuide.plan(visits, Collections.emptySet(), Collections.emptyMap(), ways);
+		for (int i = 0; i < route.size(); i++)
+		{
+			if (route.get(i).getPatch().getRegion().getRegionID() == 9777)
+			{
+				assertEquals("the spirit tree is next to the Stronghold patch", 9781, route.get(i - 1).getPatch().getRegion().getRegionID());
+			}
+		}
+		assertTrue(Travel.SPIRIT_TREE_VILLAGE.getNote().contains("Grand Tree"));
 	}
 }

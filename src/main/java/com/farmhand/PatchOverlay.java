@@ -27,10 +27,12 @@ package com.farmhand;
 import com.farmhand.farming.FarmingPatch;
 import com.farmhand.farming.FarmingRegion;
 import com.farmhand.farming.FarmingWorld;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Shape;
+import java.awt.Stroke;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -56,18 +58,21 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 class PatchOverlay extends Overlay
 {
 	private static final Color EMPTY = new Color(240, 220, 120);
+	private static final Stroke CURRENT = new BasicStroke(3);
 
 	private final Client client;
 	private final FarmingWorld world;
 	private final FarmhandConfig config;
 	private final PatchPlaces places;
+	private final RouteGuide guide;
 	/** Only touched on the client thread. */
 	private final Map<GameObject, FarmingPatch> objects = new HashMap<>();
 	private volatile Map<FarmingPatch, PatchStatus> statuses = Collections.emptyMap();
 
 	@Inject
-	PatchOverlay(Client client, FarmingWorld world, FarmhandConfig config, PatchPlaces places)
+	PatchOverlay(Client client, FarmingWorld world, FarmhandConfig config, PatchPlaces places, RouteGuide guide)
 	{
+		this.guide = guide;
 		this.places = places;
 		this.client = client;
 		this.world = world;
@@ -169,6 +174,7 @@ class PatchOverlay extends Overlay
 		}
 		Map<FarmingPatch, PatchStatus> current = statuses;
 		int plane = client.getTopLevelWorldView().getPlane();
+		RouteGuide.Stop stop = guide.getCurrent();
 		for (Map.Entry<GameObject, FarmingPatch> e : objects.entrySet())
 		{
 			PatchStatus status = current.get(e.getValue());
@@ -179,7 +185,16 @@ class PatchOverlay extends Overlay
 			Shape hull = e.getKey().getConvexHull();
 			if (hull != null)
 			{
-				OverlayUtil.renderPolygon(g, hull, status == PatchStatus.EMPTY ? EMPTY : status.getColor());
+				Color color = status == PatchStatus.EMPTY ? EMPTY : status.getColor();
+				if (stop != null && stop.getPatch() == e.getValue())
+				{
+					// The patch the guide is at stands out from the grass around it
+					OverlayUtil.renderPolygon(g, hull, color, new Color(color.getRed(), color.getGreen(), color.getBlue(), 60), CURRENT);
+				}
+				else
+				{
+					OverlayUtil.renderPolygon(g, hull, color);
+				}
 			}
 		}
 		return null;

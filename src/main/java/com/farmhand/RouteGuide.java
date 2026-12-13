@@ -66,6 +66,8 @@ public class RouteGuide
 		}
 	}
 
+	private static final int STRONGHOLD = 9781;
+	private static final int GNOME_VILLAGE = 9777;
 	/** Tiles between two patches worth walking rather than teleporting. Falador Park to Taverley is 68. */
 	private static final int SHORT_WALK = 70;
 	/** A smaller harvest than this isn't worth a word. */
@@ -134,6 +136,11 @@ public class RouteGuide
 						close = true;
 						break;
 					}
+				}
+				// The Gnome Stronghold has a spirit tree to Tree Gnome Village, which has no teleport of its own
+				if (!close && previous.getRegion().getRegionID() == STRONGHOLD)
+				{
+					next = left.stream().filter(p -> p.getRegion().getRegionID() == GNOME_VILLAGE).findFirst().orElse(next);
 				}
 			}
 			left.remove(next);
@@ -296,6 +303,17 @@ public class RouteGuide
 			default:
 				return "Harvest it";
 		}
+	}
+
+	/** Whether the next thing to do at a patch, or the one after checking its health, is paying the gardener. */
+	static boolean needsGardener(Stop stop, PatchStatus status, boolean stump, boolean composted, boolean isProtected)
+	{
+		PatchJob job = stop.getJob();
+		if (status == PatchStatus.READY)
+		{
+			return job.isPayToClear() && !stump;
+		}
+		return status == PatchStatus.GROWING && job.getPayment() != null && !isProtected && (!job.isCompost() || composted);
 	}
 
 	private static String digUp(Stop stop)

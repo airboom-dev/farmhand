@@ -60,6 +60,8 @@ public class Stock
 	private final Kit kit;
 	/** Container id to item counts. Values are never modified after being put in. */
 	private volatile Map<Integer, Map<Integer, Integer>> containers = Collections.emptyMap();
+	private volatile int spellbook = -1;
+	private volatile Set<Integer> unlocked;
 
 	@Inject
 	Stock(Client client, ConfigManager configManager, ItemManager itemManager, Kit kit)
@@ -118,6 +120,8 @@ public class Stock
 	/** Loads the saved storage for the current account. */
 	public void load()
 	{
+		spellbook = -1;
+		unlocked = null;
 		Map<Integer, Map<Integer, Integer>> next = new HashMap<>();
 		for (int id : new int[]{InventoryID.BANK, InventoryID.SEED_VAULT, InventoryID.SEED_BOX, LEPRECHAUN})
 		{
@@ -206,6 +210,24 @@ public class Stock
 		}
 	}
 
+	/** Reads which spellbook you're on and which teleport destinations you've unlocked, as some teleports depend on them. Client thread. Returns true if it changed. */
+	public boolean updateSpellbook()
+	{
+		int now = client.getVarbitValue(VarbitID.SPELLBOOK);
+		Set<Integer> found = new HashSet<>();
+		for (int varbit : Travel.UNLOCKS)
+		{
+			if (client.getVarbitValue(varbit) == 1)
+			{
+				found.add(varbit);
+			}
+		}
+		boolean changed = now != spellbook || !found.equals(unlocked);
+		spellbook = now;
+		unlocked = found;
+		return changed;
+	}
+
 	/** False until the Seed Vault has been opened once on this account. */
 	public boolean isVaultKnown()
 	{
@@ -222,7 +244,9 @@ public class Stock
 			.put(Holdings.Place.CARRIED, now.getOrDefault(InventoryID.SEED_BOX, none))
 			.put(Holdings.Place.LEPRECHAUN, now.getOrDefault(LEPRECHAUN, none))
 			.put(Holdings.Place.BANK, now.getOrDefault(InventoryID.BANK, none))
-			.put(Holdings.Place.SEED_VAULT, now.getOrDefault(InventoryID.SEED_VAULT, none));
+			.put(Holdings.Place.SEED_VAULT, now.getOrDefault(InventoryID.SEED_VAULT, none))
+			.spellbook(spellbook)
+			.unlocked(unlocked);
 	}
 
 	static String encode(Map<Integer, Integer> counts)

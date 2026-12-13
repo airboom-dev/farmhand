@@ -147,6 +147,12 @@ public interface FarmhandConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(keyName = "highlightGardener", name = "Highlight the gardener", description = "While you're being guided, outline the gardener in blue and name them on the minimap when you need to pay them", section = screenSection, position = 6)
+	default boolean highlightGardener()
+	{
+		return true;
+	}
+
 	@ConfigItem(keyName = "showTimers", name = "Show run timers", description = "Show a small on-screen timer for every run with its alert on", section = screenSection, position = 2)
 	default boolean showTimers()
 	{
