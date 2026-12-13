@@ -1,0 +1,15 @@
+.gradle
+build
+.idea/
+.project
+.settings/
+.classpath
+nbactions.xml
+nb-configuration.xml
+nbproject/
+*.class
+# local helpers
+build.ps1
+build-log.txt
+panel-preview.png
+FEEDBACK.md
