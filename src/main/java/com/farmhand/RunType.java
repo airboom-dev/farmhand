@@ -71,6 +71,12 @@ public enum RunType
 		this.implementations = implementations;
 	}
 
+	/** Compost gives these a bigger harvest. Anywhere else it only cuts the risk of disease, which paying the gardener does better. */
+	public boolean isCompostYield()
+	{
+		return this == HERB || this == ALLOTMENT || this == HOPS || this == SEAWEED || this == CORAL;
+	}
+
 	public static RunType forImplementation(PatchImplementation implementation)
 	{
 		for (RunType type : values())

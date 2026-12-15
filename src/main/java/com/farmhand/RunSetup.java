@@ -249,7 +249,7 @@ public class RunSetup
 
 		// Paying a gardener removes all risk of disease, and only these crops give more for compost
 		String payment = options.isPayForProtection() ? payment(plan, holdings) : null;
-		boolean yields = type == RunType.HERB || type == RunType.ALLOTMENT || type == RunType.HOPS || type == RunType.SEAWEED || type == RunType.CORAL;
+		boolean yields = type.isCompostYield();
 		CompostChoice compost = options.getCompost().resolve(holdings);
 		boolean composts = compost != CompostChoice.NONE && !NO_COMPOST.contains(type);
 		Map<FarmingPatch, PatchJob> jobs = new LinkedHashMap<>();

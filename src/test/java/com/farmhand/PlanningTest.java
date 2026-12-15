@@ -217,6 +217,34 @@ public class PlanningTest
 	}
 
 	@Test
+	public void paidTreesDontWaitForCompost()
+	{
+		FarmingPatch fruit = patches(PatchImplementation.FRUIT_TREE).get(0);
+		// Not enough payment for every patch, so compost was planned instead
+		RouteGuide.Stop compostInstead = new RouteGuide.Stop(fruit, null, new PatchJob("Palm", true, null, true), false);
+		assertTrue("paid the gardener instead of composting", RouteGuide.settled(compostInstead, false, true));
+		assertTrue("composted", RouteGuide.settled(compostInstead, true, false));
+		assertFalse("neither yet", RouteGuide.settled(compostInstead, false, false));
+		assertEquals("Planted. Now add compost, or pay the gardener to protect it",
+			RouteGuide.task(compostInstead, null, PatchStatus.GROWING, false, false, false, 0));
+
+		RouteGuide.Stop pay = new RouteGuide.Stop(fruit, null, new PatchJob("Palm", false, "15 Papaya fruit", true), false);
+		assertTrue(RouteGuide.settled(pay, false, true));
+		assertFalse(RouteGuide.settled(pay, false, false));
+
+		RouteGuide guide = new RouteGuide();
+		guide.start(Collections.singletonList(compostInstead));
+		guide.update(p -> PatchStatus.GROWING, p -> false, p -> true);
+		assertFalse("moved on once paid", guide.isActive());
+
+		// Herbs still want their compost: it's what makes the harvest bigger
+		FarmingPatch herb = patches(PatchImplementation.HERB).get(0);
+		RouteGuide.Stop herbs = new RouteGuide.Stop(herb, null, new PatchJob("Ranarr", true, null, false), false);
+		assertFalse(RouteGuide.settled(herbs, false, true));
+		assertTrue(RouteGuide.settled(herbs, true, false));
+	}
+
+	@Test
 	public void palmSeedsBeatPineappleSaplings()
 	{
 		Holdings stock = new Holdings()

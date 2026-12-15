@@ -123,7 +123,7 @@ To use it, tick **Pay gardeners to protect crops** in Setup:
 - The guide reminds you to pay after you plant, and waits until you have.
 - Trees don't need compost when you pay, so it's left off the list.
 
-If you don't own enough of a payment for every patch, the guide uses compost instead. The reminder relies on RuneLite's **Time Tracking** plugin, which must be on.
+If you don't own enough of a payment for every patch, the guide asks for compost instead. Paying the gardener still counts: on trees, fruit trees and bushes, once a patch is paid for the guide moves on without compost. (Herbs, allotments and hops still want compost, because it makes the harvest bigger.) The payment check relies on RuneLite's **Time Tracking** plugin, which must be on.
 
 With it off, there are no payments and no reminders. Crops can still get diseased, and compost makes that less likely.
 
