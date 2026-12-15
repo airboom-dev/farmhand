@@ -24,11 +24,13 @@
  */
 package com.farmhand;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
@@ -119,10 +121,60 @@ public class PlantingPlan
 		return Arrays.stream(Crop.values()).anyMatch(c -> c.getRunType() == type && c.getUnpotted().length > 0) ? "saplings" : "seeds";
 	}
 
-	/** True if you own tree seeds or seedlings that would become more saplings for this run. */
-	static boolean canPotMore(RunType type, List<Crop> picks, int level, Holdings holdings)
+	/**
+	 * A tip to pot the tree seeds you own when they'd beat what the plan plants, or null. Say palm seeds sit in the
+	 * Seed Vault with one palm sapling: rather than pineapple in the other patches, pot the palm seeds first.
+	 */
+	@Nullable
+	static String potTip(RunType type, List<Crop> picks, int level, @Nullable PlantingPlan plan, Holdings holdings)
 	{
-		return allowed(type, picks).stream().anyMatch(c -> c.getLevel() <= level && holdings.owned(c.getUnpotted()) > 0);
+		if (plan == null)
+		{
+			return null;
+		}
+		int patches = plan.getUncovered() + plan.getCrops().values().stream().mapToInt(Integer::intValue).sum();
+		List<Crop> better = allowed(type, picks).stream().filter(c -> c.getLevel() <= level && c.getUnpotted().length > 0)
+			.sorted(Comparator.comparingInt(Crop::getLevel).reversed()).collect(Collectors.toList());
+		for (Crop crop : better)
+		{
+			int pots = holdings.owned(crop.getUnpotted()) / crop.getSeedsPerPatch();
+			if (pots == 0)
+			{
+				continue;
+			}
+			// Patches the plan fills with saplings you own: better ones stay, worse ones make way
+			int higher = 0;
+			int now = 0;
+			List<Crop> worse = new ArrayList<>();
+			for (Map.Entry<Crop, Integer> e : plan.getCrops().entrySet())
+			{
+				int owned = Math.min(e.getValue(), holdings.owned(e.getKey().getPlantItem()) / e.getKey().getSeedsPerPatch());
+				if (e.getKey() == crop)
+				{
+					now = owned;
+				}
+				else if (e.getKey().getLevel() > crop.getLevel())
+				{
+					higher += owned;
+				}
+				else if (owned > 0)
+				{
+					worse.add(e.getKey());
+				}
+			}
+			int after = Math.min(patches - higher, holdings.owned(crop.getPlantItem()) / crop.getSeedsPerPatch() + pots);
+			if (after <= now)
+			{
+				return null;
+			}
+			String name = crop.getDisplayName().toLowerCase(Locale.ENGLISH);
+			String where = after < patches ? after + " of the " + patches + " patches" : patches == 1 ? "the patch" : "all " + patches + " patches";
+			String instead = worse.isEmpty() ? "" : " instead of " + worse.stream().map(c -> c.getDisplayName().toLowerCase(Locale.ENGLISH))
+				.collect(Collectors.joining(" and "));
+			return "Pot your " + name + " seeds first: put each in a filled plant pot (you need a gardening trowel), water it, and it grows"
+				+ " into a sapling in a few minutes. That's " + name + " in " + where + instead + ".";
+		}
+		return null;
 	}
 
 	/** A short warning when the seeds don't cover the patches, or null when they do. */

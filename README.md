@@ -27,6 +27,7 @@ Your farm runs from start to finish: when each run is ready, what to bring, wher
 - Packing mode: your bank shows only what you need, a list on screen says what's left and where, and you're told if you leave something behind.
 - Choose one seed, several, or let Farmhand pick the best you own.
 - Short of seeds? They go in the first patches you reach, and the rest of the run is harvest only. No seeds at all? It's a harvest run, or tick Harvest only to plant nothing on purpose.
+- Better tree seeds waiting to be potted (say palm seeds while you plan pineapple)? It tells you to pot them first.
 - Teleports you actually own, with your own choice for each place.
 - Save trips as templates, and save your usual gear as your kit.
 

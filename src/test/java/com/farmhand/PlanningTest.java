@@ -209,9 +209,43 @@ public class PlanningTest
 	public void saplingWarningsKnowAboutSeedsToPot()
 	{
 		Holdings seeds = in(Holdings.Place.SEED_VAULT, ItemID.MAGIC_TREE_SEED, 8);
-		assertTrue(PlantingPlan.canPotMore(RunType.TREE, Collections.emptyList(), 78, seeds));
-		assertFalse("only the crops you chose", PlantingPlan.canPotMore(RunType.TREE, Collections.singletonList(Crop.YEW), 78, seeds));
-		assertFalse("not high enough yet", PlantingPlan.canPotMore(RunType.TREE, Collections.emptyList(), 70, seeds));
+		List<Crop> any = Collections.emptyList();
+		assertNotNull(PlantingPlan.potTip(RunType.TREE, any, 78, PlantingPlan.of(RunType.TREE, any, 78, 6, seeds), seeds));
+		List<Crop> yew = Collections.singletonList(Crop.YEW);
+		assertNull("only the crops you chose", PlantingPlan.potTip(RunType.TREE, yew, 78, PlantingPlan.of(RunType.TREE, yew, 78, 6, seeds), seeds));
+		assertNull("not high enough yet", PlantingPlan.potTip(RunType.TREE, any, 70, PlantingPlan.of(RunType.TREE, any, 70, 6, seeds), seeds));
+	}
+
+	@Test
+	public void palmSeedsBeatPineappleSaplings()
+	{
+		Holdings stock = new Holdings()
+			.put(Holdings.Place.SEED_VAULT, Collections.singletonMap(ItemID.PALM_TREE_SEED, 5))
+			.put(Holdings.Place.BANK, map(ItemID.PLANTPOT_PALM_SAPLING, 1, ItemID.PLANTPOT_PINEAPPLE_SAPLING, 10));
+		List<Crop> any = Collections.emptyList();
+		PlantingPlan plan = PlantingPlan.of(RunType.FRUIT_TREE, any, 78, 6, stock);
+		assertNull("pineapple covers every patch on its own", plan.getCrops().get(Crop.PALM));
+		String tip = PlantingPlan.potTip(RunType.FRUIT_TREE, any, 78, plan, stock);
+		assertNotNull(tip);
+		assertTrue(tip, tip.startsWith("Pot your palm seeds first"));
+		assertTrue(tip, tip.endsWith("That's palm in all 6 patches instead of pineapple."));
+
+		Holdings plenty = new Holdings().put(Holdings.Place.BANK, map(ItemID.PLANTPOT_PALM_SAPLING, 6, ItemID.PALM_TREE_SEED, 5));
+		assertNull("enough palm saplings already", PlantingPlan.potTip(RunType.FRUIT_TREE, any, 78, PlantingPlan.of(RunType.FRUIT_TREE, any, 78, 6, plenty), plenty));
+
+		Holdings onlySeeds = in(Holdings.Place.SEED_VAULT, ItemID.PALM_TREE_SEED, 2);
+		String fill = PlantingPlan.potTip(RunType.FRUIT_TREE, any, 78, PlantingPlan.of(RunType.FRUIT_TREE, any, 78, 6, onlySeeds), onlySeeds);
+		assertTrue(fill, fill.endsWith("That's palm in 2 of the 6 patches."));
+	}
+
+	private static Map<Integer, Integer> map(int... idsAndCounts)
+	{
+		Map<Integer, Integer> counts = new HashMap<>();
+		for (int i = 0; i < idsAndCounts.length; i += 2)
+		{
+			counts.put(idsAndCounts[i], idsAndCounts[i + 1]);
+		}
+		return counts;
 	}
 
 	@Test

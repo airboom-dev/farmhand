@@ -280,6 +280,7 @@ public class FarmhandPlugin extends Plugin
 		overlayManager.add(packingOverlay);
 		overlayManager.add(guideOverlay);
 		overlayManager.add(travelItemOverlay);
+		gardenerHighlight.register();
 		bankHelper.register();
 		clientThread.invokeLater(gardenerHighlight::register);
 		loadAccount();
@@ -633,6 +634,11 @@ public class FarmhandPlugin extends Plugin
 				togglePacking();
 			}
 			chat("Let's pack for: " + FarmhandPanel.label(trip).toLowerCase(Locale.ENGLISH) + ". The guide starts when you have everything.");
+			if (setup.getWarning() != null)
+			{
+				// Short of seeds, or seeds to pot first: worth saying before you leave the bank
+				chat(setup.getWarning().replace("<br>", " "));
+			}
 		}
 	}
 
@@ -1389,10 +1395,11 @@ public class FarmhandPlugin extends Plugin
 		// Patches with something to pick or clear, for when there's nothing (or not enough) to plant in them
 		List<FarmingPatch> ripe = due.stream().filter(v -> v.getStatus() == PatchStatus.READY || v.getStatus() == PatchStatus.DEAD)
 			.map(PatchView::getPatch).collect(Collectors.toList());
+		String potTip = stock.isBankKnown() ? PlantingPlan.potTip(type, picks, level, plan, holdings) : null;
 		if (!ripe.isEmpty() && (options.isHarvestOnly() || stock.isBankKnown() && covered == 0))
 		{
-			return RunSetup.harvest(type, ripe, options.isHarvestOnly() ? null : PlantingPlan.warning(type, 0, patches.size()) + ", so this is a harvest run.",
-				options, holdings);
+			return RunSetup.harvest(type, ripe, options.isHarvestOnly() ? null : PlantingPlan.warning(type, 0, patches.size()) + ", so this is a harvest run."
+				+ (potTip == null ? "" : " " + potTip), options, holdings);
 		}
 		String warning = null;
 		if (plan != null && stock.isBankKnown() && covered < patches.size())
@@ -1410,10 +1417,10 @@ public class FarmhandPlugin extends Plugin
 			{
 				warning += " None of " + PlantingPlan.names(picks) + " left.";
 			}
-			if (PlantingPlan.canPotMore(type, picks, level, holdings))
-			{
-				warning += " You have seeds to pot for more.";
-			}
+		}
+		if (potTip != null)
+		{
+			warning = warning == null ? potTip : warning + " " + potTip;
 		}
 		Set<FarmingPatch> going = new HashSet<>(patches);
 		int toClear = (int) due.stream().filter(v -> going.contains(v.getPatch()) && v.getStatus() != PatchStatus.EMPTY).count();

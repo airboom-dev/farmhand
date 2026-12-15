@@ -138,7 +138,7 @@ Open the second box in Setup:
 
 **With no seeds at all,** a run with something ready becomes a **harvest run**: pick what's ready, clear what died, plant nothing. The list asks for your spade (for dead crops) and your magic secateurs. To do this on purpose with seeds in your bank, tick **Harvest only, don't plant** in Setup.
 
-For trees, it counts **saplings**. If you have seeds that still need potting, it tells you.
+For trees, it counts **saplings**. If you have tree seeds that would beat what it plans to plant, it says so in Setup and in chat when you start packing. For example, with palm seeds in the Seed Vault and only pineapple saplings, it tells you to pot the palm seeds first: put each seed in a filled plant pot (you need a gardening trowel), water it, and a few minutes later it's a sapling. Once they're saplings, the list switches to palm.
 
 ## Teleports
 Farmhand suggests a teleport **you own** for each place. **Click a teleport** in the list to choose a different one, go back to automatic, or leave that place out.
@@ -229,7 +229,9 @@ The number is the **least** you'll get. It counts the smallest possible harvest 
 
 **My inventory is full?** Use herbs, fruit and other produce on the tool leprechaun to turn them into notes.
 
-**I only have tree seeds, not saplings?** Tree seeds have to be potted and watered before the run. Setup tells you when you have seeds to pot.
+**I only have tree seeds, not saplings?** Tree seeds have to be potted and watered before the run. Setup tells you when you have seeds to pot, and how many patches they'd fill.
+
+**It planned pineapple, but I have palm seeds?** It plans with the saplings you have now. Pot the palm seeds (Setup and chat tell you when it's worth it) and the list moves to palm once they've grown into saplings.
 
 **I use a different compost for each run?** Save each run as a template. A template remembers its own compost.
 
