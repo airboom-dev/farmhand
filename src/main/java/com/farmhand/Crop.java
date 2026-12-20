@@ -26,6 +26,8 @@ package com.farmhand;
 
 import com.farmhand.farming.PatchImplementation;
 import com.farmhand.farming.Produce;
+import java.util.ArrayList;
+import java.util.List;
 import javax.annotation.Nullable;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -144,6 +146,22 @@ public enum Crop
 	}
 
 	/** What to call a protection payment item. */
+	/** "25 Coconut", or null if the gardener can't protect this crop. */
+	@Nullable
+	String paymentText()
+	{
+		if (payment.length == 0)
+		{
+			return null;
+		}
+		List<String> items = new ArrayList<>();
+		for (int i = 0; i < payment.length; i += 2)
+		{
+			items.add(payment[i + 1] + " " + paymentName(payment[i]));
+		}
+		return String.join(" and ", items);
+	}
+
 	static String paymentName(int itemId)
 	{
 		switch (itemId)

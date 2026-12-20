@@ -123,22 +123,22 @@ To use it, tick **Pay gardeners to protect crops** in Setup:
 - The guide reminds you to pay after you plant, and waits until you have.
 - Trees don't need compost when you pay, so it's left off the list.
 
-If you don't own enough of a payment for every patch, the guide asks for compost instead. Paying the gardener still counts: on trees, fruit trees and bushes, once a patch is paid for the guide moves on without compost. (Herbs, allotments and hops still want compost, because it makes the harvest bigger.) The payment check relies on RuneLite's **Time Tracking** plugin, which must be on.
+Each crop is paid for on its own: if you have cactus spines for your yew trees but no apples for a willow, the yews get paid for and the willow gets compost. On trees, fruit trees and bushes, **either one is enough**: pay the gardener or add compost, and the guide moves on. The payment it names is for the tree you actually planted, so a magic tree asks for coconuts even if the plan had yew. (Herbs, allotments and hops still want compost, because it makes the harvest bigger.) The payment check relies on RuneLite's **Time Tracking** plugin, which must be on.
 
 With it off, there are no payments and no reminders. Crops can still get diseased, and compost makes that less likely.
 
 ## Choosing your seeds
 Open the second box in Setup:
 
-- **Best for my level** uses the highest level seed you own enough of. If no single seed covers the run, it mixes what you have.
+- **Best for my level** uses the highest level seed you own enough of. If no single seed covers the run, it mixes what you have. For trees and fruit trees, your best saplings always go in first: 4 magic and 3 yew saplings means magic in 4 patches and yew in the other 3.
 - **One seed** uses only that seed.
 - **Choose several seeds...** lets you tick the only seeds you want used, for example Ranarr, Toadflax and Snapdragon. Farmhand fills your patches from those, highest level first, and never touches the rest.
 
-**When your seeds run short,** Setup says how many patches you can fill. You still go to every patch with something to pick: your seeds go in the first patches you reach, and once your last seed is planted, the rest of the run is harvest only. Chat tells you when that happens.
+**When your seeds run short,** Setup says how many patches you can fill. You still go to every patch with something to pick: your seeds go in the first patches you reach, and once your last seed is planted, the rest of the run is harvest only. Chat tells you when that happens. Any seed or sapling for that run counts, not just the ones the plan picked, and it only decides you're out when you're standing at a patch with nothing to plant.
 
 **With no seeds at all,** a run with something ready becomes a **harvest run**: pick what's ready, clear what died, plant nothing. The list asks for your spade (for dead crops) and your magic secateurs. To do this on purpose with seeds in your bank, tick **Harvest only, don't plant** in Setup.
 
-For trees, it counts **saplings**. If you have tree seeds that would beat what it plans to plant, it says so in Setup and in chat when you start packing. For example, with palm seeds in the Seed Vault and only pineapple saplings, it tells you to pot the palm seeds first: put each seed in a filled plant pot (you need a gardening trowel), water it, and a few minutes later it's a sapling. Once they're saplings, the list switches to palm.
+For trees, it counts **saplings**. If you have tree seeds that would beat what it plans to plant, it says so in Setup and in chat when you start packing. For example, with palm seeds in the Seed Vault and only pineapple saplings, it tells you to pot the palm seeds first: put each seed in a filled plant pot (you need a gardening trowel), water it, and a few minutes later it's a sapling. The seeds also appear in the packing list as **seeds to pot**, so you see them at the bank. Once they're saplings, the list switches to palm.
 
 ## Teleports
 Farmhand suggests a teleport **you own** for each place. **Click a teleport** in the list to choose a different one, go back to automatic, or leave that place out.

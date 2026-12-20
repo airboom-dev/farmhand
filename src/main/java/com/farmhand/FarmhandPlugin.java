@@ -239,6 +239,8 @@ public class FarmhandPlugin extends Plugin
 	private volatile long noSeedsSince;
 	/** You've planted your last seed: what's left of the guide is harvest only. */
 	private volatile boolean outOfSeeds;
+	/** You're standing at the current stop's patch. */
+	private volatile boolean atStop;
 	private static final long SEEDS_GONE_MS = 1800;
 	private FarmhandPanel panel;
 	private NavigationButton navButton;
@@ -541,7 +543,7 @@ public class FarmhandPlugin extends Plugin
 			compostLog.clear();
 			leprechaunTools = setup.atLeprechaun();
 			toolTipSaid = false;
-			guideSeeds = setup.getEntries().stream().mapToInt(e -> e.getItemIds()[0]).filter(Crop::isPlantItem).toArray();
+			guideSeeds = plantable(setup);
 			noSeedsSince = 0;
 			outOfSeeds = false;
 			guide.start(RouteGuide.plan(setup.getPatches(), here, choices, holdings));
@@ -555,6 +557,17 @@ public class FarmhandPlugin extends Plugin
 			}
 			executor.execute(this::refresh);
 		});
+	}
+
+	/**
+	 * Every seed or sapling that could go in this trip's patches. You may carry a different crop than the plan picked
+	 * (magic saplings when it planned yew), and that still counts as having something to plant.
+	 */
+	private static int[] plantable(RunSetup setup)
+	{
+		Set<RunType> types = setup.getPatches().keySet().stream().map(p -> RunType.forImplementation(p.getImplementation()))
+			.filter(Objects::nonNull).collect(Collectors.toSet());
+		return Arrays.stream(Crop.values()).filter(c -> types.contains(c.getRunType())).mapToInt(Crop::getPlantItem).distinct().toArray();
 	}
 
 	/** "spade, rake and seed dibber", in lower case. */
@@ -626,6 +639,10 @@ public class FarmhandPlugin extends Plugin
 				stopPacking();
 			}
 			startGuide(setup);
+			if (setup.getWarning() != null)
+			{
+				chat(setup.getWarning().replace("<br>", " "));
+			}
 		}
 		else
 		{
@@ -733,6 +750,7 @@ public class FarmhandPlugin extends Plugin
 		Player player = client.getLocalPlayer();
 		if (stop == null || player == null)
 		{
+			atStop = false;
 			travelItemOverlay.setItems(Collections.emptySet());
 			gardenerHighlight.show(GardenerHighlight.NOBODY);
 			pointTo(null);
@@ -742,6 +760,7 @@ public class FarmhandPlugin extends Plugin
 		WorldPoint at = player.getWorldLocation();
 		WorldPoint place = places.find(patch);
 		boolean there = tracker.getWorld().getRegionsForLocation(at).contains(patch.getRegion()) || place != null && place.distanceTo2D(at) < NEARBY;
+		atStop = there;
 		if (there)
 		{
 			PatchPrediction now = tracker.predictPatch(patch);
@@ -815,11 +834,19 @@ public class FarmhandPlugin extends Plugin
 	 */
 	private void checkSeeds(Holdings holdings)
 	{
-		if (guideSeeds.length == 0 || outOfSeeds)
+		if (guideSeeds.length == 0)
 		{
 			return;
 		}
 		if (holdings.at(Holdings.Place.CARRIED, guideSeeds) > 0)
+		{
+			// Something to plant again (or it only looked gone while you banked): back to planting
+			noSeedsSince = 0;
+			outOfSeeds = false;
+			return;
+		}
+		// Only a patch you're standing at tells you you're out; at the bank items come and go
+		if (outOfSeeds || !atStop)
 		{
 			noSeedsSince = 0;
 			return;
@@ -1398,8 +1425,10 @@ public class FarmhandPlugin extends Plugin
 		String potTip = stock.isBankKnown() ? PlantingPlan.potTip(type, picks, level, plan, holdings) : null;
 		if (!ripe.isEmpty() && (options.isHarvestOnly() || stock.isBankKnown() && covered == 0))
 		{
-			return RunSetup.harvest(type, ripe, options.isHarvestOnly() ? null : PlantingPlan.warning(type, 0, patches.size()) + ", so this is a harvest run."
+			RunSetup harvest = RunSetup.harvest(type, ripe, options.isHarvestOnly() ? null : PlantingPlan.warning(type, 0, patches.size()) + ", so this is a harvest run."
 				+ (potTip == null ? "" : " " + potTip), options, holdings);
+			Map.Entry<Crop, Integer> toPot = potTip == null || options.isHarvestOnly() ? null : PlantingPlan.toPot(type, picks, level, plan, holdings);
+			return toPot == null ? harvest : RunSetup.withPotting(harvest, toPot.getKey(), toPot.getValue(), holdings);
 		}
 		String warning = null;
 		if (plan != null && stock.isBankKnown() && covered < patches.size())
@@ -1429,7 +1458,9 @@ public class FarmhandPlugin extends Plugin
 			// Only the patches you replant need clearing
 			toClear = Math.min(toClear, covered);
 		}
-		return RunSetup.of(type, patches, toClear, plan, warning, options, holdings);
+		RunSetup setup = RunSetup.of(type, patches, toClear, plan, warning, options, holdings);
+		Map.Entry<Crop, Integer> toPot = potTip == null ? null : PlantingPlan.toPot(type, picks, level, plan, holdings);
+		return toPot == null ? setup : RunSetup.withPotting(setup, toPot.getKey(), toPot.getValue(), holdings);
 	}
 
 	/** The contract's crop, for one patch in the Farming Guild. */

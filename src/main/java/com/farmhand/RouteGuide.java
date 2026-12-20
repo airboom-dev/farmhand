@@ -279,14 +279,14 @@ public class RouteGuide
 
 	/**
 	 * Whether a planted patch has had everything it needs. Where compost only guards against disease (trees, fruit
-	 * trees, bushes and so on), paying the gardener always does: compost planned in place of a payment isn't needed then.
+	 * trees, bushes and so on), compost or the gardener's protection will do, whichever was planned.
 	 */
 	static boolean settled(Stop stop, boolean composted, boolean isProtected)
 	{
 		PatchJob job = stop.getJob();
 		if (!compostAddsYield(stop))
 		{
-			return isProtected || job.getPayment() == null && (!job.isCompost() || composted);
+			return isProtected || composted || !job.isCompost() && job.getPayment() == null;
 		}
 		return (!job.isCompost() || composted) && (job.getPayment() == null || isProtected);
 	}
@@ -342,12 +342,23 @@ public class RouteGuide
 				{
 					return "Growing";
 				}
+				// Pay for what's actually growing there: you may have planted a different crop than the plan picked
+				Crop planted = now == null || now.getProduce() == null ? null : Crop.of(now.getProduce());
+				String payment = planted != null && planted.paymentText() != null ? planted.paymentText() : job.getPayment();
+				boolean gardener = stop.getPatch().getFarmer() != -1;
+				if (!compostAddsYield(stop))
+				{
+					if (job.getPayment() != null && gardener)
+					{
+						return "Planted. Now pay the gardener " + payment + " to protect it, or add compost";
+					}
+					return "Planted. Now add compost" + (gardener ? ", or pay the gardener " + (payment == null ? "" : payment + " ") + "to protect it" : "");
+				}
 				if (needsCompost)
 				{
-					// Where compost only stands in for protection, paying the gardener does instead
-					return "Planted. Now add compost" + (!compostAddsYield(stop) && stop.getPatch().getFarmer() != -1 ? ", or pay the gardener to protect it" : "");
+					return "Planted. Now add compost";
 				}
-				return job.getPayment() != null && !isProtected ? "Planted. Now pay the gardener " + job.getPayment() + " to protect it" : "Growing";
+				return job.getPayment() != null && !isProtected ? "Planted. Now pay the gardener " + payment + " to protect it" : "Growing";
 		}
 	}
 
@@ -413,7 +424,12 @@ public class RouteGuide
 		{
 			return job.isPayToClear() && !stump;
 		}
-		return status == PatchStatus.GROWING && job.getPayment() != null && !isProtected && (!job.isCompost() || composted) && !settled(stop, composted, isProtected);
+		if (status != PatchStatus.GROWING || job.getPayment() == null || isProtected)
+		{
+			return false;
+		}
+		// Herbs and the like get their compost first; elsewhere compost instead of paying is fine
+		return compostAddsYield(stop) ? !job.isCompost() || composted : !composted;
 	}
 
 	private static String digUp(Stop stop)

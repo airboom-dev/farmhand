@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -249,6 +250,19 @@ public class RunSetup
 
 		// Paying a gardener removes all risk of disease, and only these crops give more for compost
 		String payment = options.isPayForProtection() ? payment(plan, holdings) : null;
+		// Crops whose payment you own enough of. The others get compost instead
+		Set<Crop> payable = new HashSet<>();
+		if (options.isPayForProtection())
+		{
+			for (Map.Entry<Crop, Integer> e : plan.getCrops().entrySet())
+			{
+				if (canPay(e.getKey(), e.getValue(), holdings))
+				{
+					payable.add(e.getKey());
+				}
+			}
+		}
+		String somePayment = payable.isEmpty() ? null : payable.stream().map(Crop::paymentText).collect(Collectors.joining(", or "));
 		boolean yields = type.isCompostYield();
 		CompostChoice compost = options.getCompost().resolve(holdings);
 		boolean composts = compost != CompostChoice.NONE && !NO_COMPOST.contains(type);
@@ -256,8 +270,8 @@ public class RunSetup
 		String crops = plan.getCrops().keySet().stream().map(Crop::getDisplayName).collect(Collectors.joining(" or "));
 		for (FarmingPatch patch : patches)
 		{
-			String pay = patch.getFarmer() == -1 ? null : payment;
-			jobs.put(patch, new PatchJob(crops, composts && (yields || pay == null), pay, paysToClear(type, options)));
+			String pay = patch.getFarmer() == -1 ? null : payment != null ? payment : somePayment;
+			jobs.put(patch, new PatchJob(crops, composts && (yields || patch.getFarmer() == -1 || payment == null), pay, paysToClear(type, options)));
 		}
 		int planted = plan.getCrops().values().stream().mapToInt(Integer::intValue).sum();
 		int toCompost = (int) Math.min(planted, jobs.values().stream().filter(PatchJob::isCompost).count());
@@ -282,7 +296,8 @@ public class RunSetup
 				for (int i = 0; paid > 0 && i < wants.length; i += 2)
 				{
 					// Only worth chasing if you own enough; otherwise it's a nice to have
-					list.add(list.entry(Crop.paymentName(wants[i]), wants[i + 1] * paid, wants[i]).optional(payment == null).note("For the gardener, take it as notes"));
+					list.add(list.entry(Crop.paymentName(wants[i]), wants[i + 1] * paid, wants[i]).optional(!payable.contains(e.getKey()))
+						.note("For the gardener (" + e.getKey().getDisplayName() + "), take it as notes"));
 				}
 				gardeners -= paid;
 			}
@@ -355,6 +370,34 @@ public class RunSetup
 
 	/** What the gardener wants for each patch, e.g. "25 Coconut", or null if the crop can't be protected or you don't own enough for all of them. */
 	@Nullable
+	private static boolean canPay(Crop crop, int patches, Holdings holdings)
+	{
+		int[] payment = crop.getPayment();
+		if (payment.length == 0)
+		{
+			return false;
+		}
+		for (int i = 0; i < payment.length; i += 2)
+		{
+			if (holdings.owned(payment[i]) < payment[i + 1] * patches)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Adds tree seeds to pot to the list, so you see them while packing. */
+	static RunSetup withPotting(RunSetup setup, Crop crop, int seeds, Holdings holdings)
+	{
+		ListBuilder list = new ListBuilder(holdings);
+		list.add(list.entry(crop.getDisplayName() + " seeds to pot", seeds, crop.getUnpotted()).optional(true)
+			.note("Pot them in filled plant pots (gardening trowel), water them, and they're saplings in a few minutes"));
+		List<Entry> entries = new ArrayList<>(list.entries);
+		entries.addAll(setup.getEntries());
+		return new RunSetup(setup.getSummary(), setup.getWarning(), entries, setup.getPatches());
+	}
+
 	private static String payment(PlantingPlan plan, Holdings holdings)
 	{
 		Set<String> wants = new LinkedHashSet<>();

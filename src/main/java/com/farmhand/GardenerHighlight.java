@@ -29,6 +29,7 @@ import java.util.function.Function;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import net.runelite.api.Client;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.client.game.npcoverlay.HighlightedNpc;
@@ -41,13 +42,17 @@ class GardenerHighlight
 	static final int NOBODY = -1;
 	private static final Color BLUE = new Color(0, 170, 255);
 
+	private final Client client;
 	private final NpcOverlayService npcOverlayService;
 	private final Function<NPC, HighlightedNpc> highlighter = this::highlight;
 	private int gardener = NOBODY;
+	@Nullable
+	private String gardenerName;
 
 	@Inject
-	GardenerHighlight(NpcOverlayService npcOverlayService)
+	GardenerHighlight(Client client, NpcOverlayService npcOverlayService)
 	{
+		this.client = client;
 		this.npcOverlayService = npcOverlayService;
 	}
 
@@ -59,6 +64,7 @@ class GardenerHighlight
 	void unregister()
 	{
 		gardener = NOBODY;
+		gardenerName = null;
 		npcOverlayService.unregisterHighlighter(highlighter);
 	}
 
@@ -68,6 +74,8 @@ class GardenerHighlight
 		if (gardener != npcId)
 		{
 			gardener = npcId;
+			NPCComposition definition = npcId == NOBODY ? null : client.getNpcDefinition(npcId);
+			gardenerName = definition == null ? null : definition.getName();
 			npcOverlayService.rebuild();
 		}
 	}
@@ -86,6 +94,7 @@ class GardenerHighlight
 	{
 		// Some gardeners only take on their own id once the game has worked out which version you see
 		NPCComposition shown = npc.getTransformedComposition();
-		return npc.getId() == gardener || shown != null && shown.getId() == gardener;
+		return npc.getId() == gardener || shown != null && shown.getId() == gardener
+			|| gardenerName != null && !"null".equals(gardenerName) && gardenerName.equals(npc.getName());
 	}
 }

@@ -230,6 +230,7 @@ public class PlanningTest
 
 		RouteGuide.Stop pay = new RouteGuide.Stop(fruit, null, new PatchJob("Palm", false, "15 Papaya fruit", true), false);
 		assertTrue(RouteGuide.settled(pay, false, true));
+		assertTrue("couldn't pay, composted instead", RouteGuide.settled(pay, true, false));
 		assertFalse(RouteGuide.settled(pay, false, false));
 
 		RouteGuide guide = new RouteGuide();
@@ -245,6 +246,26 @@ public class PlanningTest
 	}
 
 	@Test
+	public void magicSaplingsGoInBeforeYew()
+	{
+		List<Crop> any = Collections.emptyList();
+		Holdings carried = in(Holdings.Place.CARRIED, ItemID.PLANTPOT_MAGIC_TREE_SAPLING, 4, ItemID.PLANTPOT_YEW_SAPLING, 3)
+			.put(Holdings.Place.SEED_VAULT, Collections.singletonMap(ItemID.PLANTPOT_YEW_SAPLING, 2));
+		Map<Crop, Integer> expected = new HashMap<>();
+		expected.put(Crop.MAGIC, 4);
+		expected.put(Crop.YEW, 3);
+		assertEquals(expected, plan(RunType.TREE, any, 78, 7, carried));
+
+		// The gardener wants payment for what's growing, whatever the plan said
+		FarmingPatch varrock = patch(PatchImplementation.TREE, 12854);
+		RouteGuide.Stop stop = new RouteGuide.Stop(varrock, null, new PatchJob("Magic or Yew", false, "10 Cactus spine", true), false);
+		PatchPrediction magic = new PatchPrediction(Produce.MAGIC, CropState.GROWING, 0, 0, 13);
+		assertEquals("Planted. Now pay the gardener 25 Coconut to protect it, or add compost",
+			RouteGuide.task(stop, magic, PatchStatus.GROWING, false, false, false, 0));
+		assertEquals("Growing", RouteGuide.task(stop, magic, PatchStatus.GROWING, false, true, false, 0));
+	}
+
+	@Test
 	public void palmSeedsBeatPineappleSaplings()
 	{
 		Holdings stock = new Holdings()
@@ -252,11 +273,12 @@ public class PlanningTest
 			.put(Holdings.Place.BANK, map(ItemID.PLANTPOT_PALM_SAPLING, 1, ItemID.PLANTPOT_PINEAPPLE_SAPLING, 10));
 		List<Crop> any = Collections.emptyList();
 		PlantingPlan plan = PlantingPlan.of(RunType.FRUIT_TREE, any, 78, 6, stock);
-		assertNull("pineapple covers every patch on its own", plan.getCrops().get(Crop.PALM));
+		assertEquals("best sapling first", Integer.valueOf(1), plan.getCrops().get(Crop.PALM));
 		String tip = PlantingPlan.potTip(RunType.FRUIT_TREE, any, 78, plan, stock);
 		assertNotNull(tip);
 		assertTrue(tip, tip.startsWith("Pot your palm seeds first"));
 		assertTrue(tip, tip.endsWith("That's palm in all 6 patches instead of pineapple."));
+		assertEquals(Integer.valueOf(5), plan.getCrops().get(Crop.PINEAPPLE));
 
 		Holdings plenty = new Holdings().put(Holdings.Place.BANK, map(ItemID.PLANTPOT_PALM_SAPLING, 6, ItemID.PALM_TREE_SEED, 5));
 		assertNull("enough palm saplings already", PlantingPlan.potTip(RunType.FRUIT_TREE, any, 78, PlantingPlan.of(RunType.FRUIT_TREE, any, 78, 6, plenty), plenty));
@@ -706,7 +728,7 @@ public class PlanningTest
 		FarmingPatch varrock = patch(PatchImplementation.TREE, 12854);
 		RouteGuide.Stop stop = new RouteGuide.Stop(varrock, null, new PatchJob("Magic", false, "25 Coconut", true), false);
 		assertEquals("Plant Magic", RouteGuide.task(stop, null, PatchStatus.EMPTY, false, false, false, 0));
-		assertEquals("Planted. Now pay the gardener 25 Coconut to protect it", RouteGuide.task(stop, null, PatchStatus.GROWING, false, false, false, 0));
+		assertEquals("Planted. Now pay the gardener 25 Coconut to protect it, or add compost", RouteGuide.task(stop, null, PatchStatus.GROWING, false, false, false, 0));
 		RouteGuide guide = new RouteGuide();
 		guide.start(Collections.singletonList(stop));
 		assertFalse("planted but not paid for", guide.update(p -> PatchStatus.GROWING, p -> false, p -> false));
@@ -844,9 +866,9 @@ public class PlanningTest
 		RouteGuide.Stop paying = new RouteGuide.Stop(varrock, null, new PatchJob("Magic", true, "25 Coconut", true), false);
 		assertTrue("to clear the old tree", RouteGuide.needsGardener(paying, PatchStatus.READY, false, false, false));
 		assertFalse("nothing to pay for yet", RouteGuide.needsGardener(paying, PatchStatus.EMPTY, false, false, false));
-		assertFalse("compost comes first", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, false, false));
-		assertTrue("to protect the new one", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, true, false));
-		assertFalse("already paid", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, true, true));
+		assertTrue("to protect the new one", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, false, false));
+		assertFalse("composted instead", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, true, false));
+		assertFalse("already paid", RouteGuide.needsGardener(paying, PatchStatus.GROWING, false, false, true));
 
 		RouteGuide.Stop chopping = new RouteGuide.Stop(varrock, null, new PatchJob("Magic", true, null, false), false);
 		assertFalse("you're chopping it yourself", RouteGuide.needsGardener(chopping, PatchStatus.READY, false, false, false));

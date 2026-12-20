@@ -71,7 +71,9 @@ public class PlantingPlan
 		{
 			return null;
 		}
-		if (picks.isEmpty())
+		// For seeds, one crop for the whole run is simplest. For trees, a better sapling is worth far more, so best first
+		boolean saplings = order.get(0).getUnpotted().length > 0;
+		if (picks.isEmpty() && !saplings)
 		{
 			for (Crop crop : order)
 			{
@@ -128,6 +130,22 @@ public class PlantingPlan
 	@Nullable
 	static String potTip(RunType type, List<Crop> picks, int level, @Nullable PlantingPlan plan, Holdings holdings)
 	{
+		return potTip(type, picks, level, plan, holdings, null);
+	}
+
+	/** The tree seeds worth potting for this run, and how many, or null if none are. */
+	@Nullable
+	static Map.Entry<Crop, Integer> toPot(RunType type, List<Crop> picks, int level, @Nullable PlantingPlan plan, Holdings holdings)
+	{
+		Map<Crop, Integer> potting = new LinkedHashMap<>();
+		potTip(type, picks, level, plan, holdings, potting);
+		return potting.isEmpty() ? null : potting.entrySet().iterator().next();
+	}
+
+	@Nullable
+	private static String potTip(RunType type, List<Crop> picks, int level, @Nullable PlantingPlan plan, Holdings holdings,
+		@Nullable Map<Crop, Integer> potting)
+	{
 		if (plan == null)
 		{
 			return null;
@@ -165,6 +183,11 @@ public class PlantingPlan
 			int after = Math.min(patches - higher, holdings.owned(crop.getPlantItem()) / crop.getSeedsPerPatch() + pots);
 			if (after <= now)
 			{
+				return null;
+			}
+			if (potting != null)
+			{
+				potting.put(crop, Math.min(holdings.owned(crop.getUnpotted()), (after - now) * crop.getSeedsPerPatch()));
 				return null;
 			}
 			String name = crop.getDisplayName().toLowerCase(Locale.ENGLISH);
