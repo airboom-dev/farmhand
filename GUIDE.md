@@ -89,7 +89,7 @@ A box on your screen shows one stop at a time. The same step is at the top of th
 - **Magic secateurs** work worn as well as in your inventory. Wear them to save a slot.
 - **After picking herbs or fruit,** it reminds you to have the tool leprechaun note them, so your inventory doesn't fill up.
 - **At trees,** it takes you through each step: check the health, clear the old tree, add compost and plant.
-- **When you need to pay the gardener,** they're outlined in **blue** and named on your minimap, so you can find them if they've wandered off.
+- **When you need to pay the gardener,** they're outlined in **blue** and named on your minimap, so you can find them if they've wandered off. On trees, fruit trees and calquats this happens whenever the step offers paying them ("add compost, or pay the gardener"), even if your packing list didn't count on the payment.
 - **Once a patch is finished,** it moves on by itself. If you forget the compost or the payment, it stays and reminds you. Press **Skip** to move on without it, or set **Compost** to None in the settings.
 
 It starts with the patches where you're standing, then goes by the shortest walk from the teleports you own. Patches close together are done in one go, such as Falador Park and Taverley.

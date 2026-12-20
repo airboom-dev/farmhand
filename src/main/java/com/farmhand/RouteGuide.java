@@ -424,12 +424,18 @@ public class RouteGuide
 		{
 			return job.isPayToClear() && !stump;
 		}
-		if (status != PatchStatus.GROWING || job.getPayment() == null || isProtected)
+		if (status != PatchStatus.GROWING || isProtected || stop.getPatch().getFarmer() == -1)
 		{
 			return false;
 		}
-		// Herbs and the like get their compost first; elsewhere compost instead of paying is fine
-		return compostAddsYield(stop) ? !job.isCompost() || composted : !composted;
+		if (!compostAddsYield(stop))
+		{
+			// Trees, calquats and the like: the step offers paying the gardener until it's composted or protected,
+			// even when the plan didn't count on it (you may have the payment on you anyway)
+			return !settled(stop, composted, isProtected);
+		}
+		// Herbs and the like get their compost first
+		return job.getPayment() != null && (!job.isCompost() || composted);
 	}
 
 	private static String digUp(Stop stop)

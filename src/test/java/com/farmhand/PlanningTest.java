@@ -873,7 +873,15 @@ public class PlanningTest
 		RouteGuide.Stop chopping = new RouteGuide.Stop(varrock, null, new PatchJob("Magic", true, null, false), false);
 		assertFalse("you're chopping it yourself", RouteGuide.needsGardener(chopping, PatchStatus.READY, false, false, false));
 		assertFalse("not paying to protect it", RouteGuide.needsGardener(chopping, PatchStatus.GROWING, false, true, false));
-		for (PatchImplementation type : new PatchImplementation[]{PatchImplementation.TREE, PatchImplementation.FRUIT_TREE, PatchImplementation.HARDWOOD_TREE, PatchImplementation.REDWOOD})
+
+		// Tai Bwo Wannai: no poison ivy berries counted in the plan, but the step still offers paying Imiago
+		FarmingPatch calquat = patch(PatchImplementation.CALQUAT, 11056);
+		RouteGuide.Stop unpaid = new RouteGuide.Stop(calquat, null, new PatchJob("Calquat", true, null, false), false);
+		assertTrue("compost or pay, the gardener shows", RouteGuide.needsGardener(unpaid, PatchStatus.GROWING, false, false, false));
+		assertFalse("composted", RouteGuide.needsGardener(unpaid, PatchStatus.GROWING, false, true, false));
+		assertFalse("paid", RouteGuide.needsGardener(unpaid, PatchStatus.GROWING, false, false, true));
+		assertNotEquals(-1, calquat.getFarmer());
+		for (PatchImplementation type : new PatchImplementation[]{PatchImplementation.TREE, PatchImplementation.FRUIT_TREE, PatchImplementation.HARDWOOD_TREE, PatchImplementation.REDWOOD, PatchImplementation.CALQUAT})
 		{
 			patches(type).forEach(p -> assertNotEquals(p + " has a gardener", -1, p.getFarmer()));
 		}
