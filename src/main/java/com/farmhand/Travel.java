@@ -86,7 +86,18 @@ public enum Travel
 		ItemID.NECKLACE_OF_DIGSITE_4, ItemID.NECKLACE_OF_DIGSITE_5)),
 	ATES_AUBURNVALE(45, "Pendant of ates", "choose Nemus Retreat, then walk north", any(ItemID.PENDANT_OF_ATES)),
 	FAIRY_RING_AUBURNVALE(62, "Fairy ring", "code AIS, then walk west"),
-	ATES_KASTORI(29, "Pendant of ates", "choose Kastori", any(ItemID.PENDANT_OF_ATES));
+	ATES_KASTORI(29, "Pendant of ates", "choose Kastori", any(ItemID.PENDANT_OF_ATES)),
+	QUEST_CAPE_AVIUM(25, "Quest cape", "then fairy ring AJP, and walk south-east into the oasis", any(ItemID.SKILLCAPE_QP, ItemID.SKILLCAPE_QP_TRIMMED)),
+	FAIRY_RING_AVIUM(25, "Fairy ring", "code AJP, then walk south-east into the oasis"),
+	QUETZAL_AVIUM(110, "Quetzal whistle", "choose Colossal Wyrm Remains or Outer Fortis if you built their landing sites, otherwise Hunter Guild; then walk to the oasis",
+		any(ItemID.HG_QUETZALWHISTLE_BASIC, ItemID.HG_QUETZALWHISTLE_ENHANCED, ItemID.HG_QUETZALWHISTLE_PERFECTED, ItemID.HG_QUETZALWHISTLE_PERFECTED_INFINITE)),
+	HUNTER_CAPE_AVIUM(120, "Hunter cape", "lands in the Hunter Guild; walk south-east to the oasis", any(ItemID.SKILLCAPE_HUNTING, ItemID.SKILLCAPE_HUNTING_TRIMMED)),
+	MYTHICAL_CAPE_ANGLERS(90, "Mythical cape", "lands at the Myths' Guild; walk east to Corsair Cove, then take the rowboat south-west of it to the island (or sail there)",
+		any(ItemID.MYTHICAL_CAPE, ItemID.SKILLCAPE_MAX_MYTHICAL)),
+	HUNTER_CAPE_ANGLERS(95, "Hunter cape", "lands in the Feldip Hunter area; walk south to Corsair Cove, then take the rowboat south-west of it to the island",
+		any(ItemID.SKILLCAPE_HUNTING, ItemID.SKILLCAPE_HUNTING_TRIMMED)),
+	SPIRIT_TREE_ANGLERS(95, "Spirit tree", "choose Feldip Hills; walk to Corsair Cove, then take the rowboat south-west of it to the island (or sail there)"),
+	BOAT_ANGLERS(100, "Your boat", "sail to Anglers' Retreat and moor (51 Sailing); a boat with an inoculation station gets through the fetid water");
 
 	private static class Ids
 	{
@@ -130,7 +141,7 @@ public enum Travel
 
 	public boolean isFairyRing()
 	{
-		return this == QUEST_CAPE || this == FAIRY_RING_AUBURNVALE;
+		return this == QUEST_CAPE || this == FAIRY_RING_AUBURNVALE || this == QUEST_CAPE_AVIUM || this == FAIRY_RING_AVIUM;
 	}
 
 	/** The options for a patch, best first. Empty if there's no handy item for it. */
@@ -183,6 +194,10 @@ public enum Travel
 				return Arrays.asList(ATES_AUBURNVALE, FAIRY_RING_AUBURNVALE);
 			case 5423: // Kastori
 				return Collections.singletonList(ATES_KASTORI);
+			case 6702: // Avium Savannah hardwood, in the Locus Oasis
+				return Arrays.asList(QUEST_CAPE_AVIUM, FAIRY_RING_AVIUM, QUETZAL_AVIUM, HUNTER_CAPE_AVIUM);
+			case 9770: // Anglers' Retreat hardwood
+				return Arrays.asList(MYTHICAL_CAPE_ANGLERS, HUNTER_CAPE_ANGLERS, SPIRIT_TREE_ANGLERS, BOAT_ANGLERS);
 			default:
 				return Collections.emptyList();
 		}

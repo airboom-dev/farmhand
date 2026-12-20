@@ -145,6 +145,10 @@ Farmhand suggests a teleport **you own** for each place. **Click a teleport** in
 
 Some have a second step, written underneath, such as a fairy ring code.
 
+The two newer hardwood patches have their own routes:
+- **Avium Savannah** (in the Locus Oasis): quest cape to fairy ring AJP, or the fairy ring itself, then a short walk south-east. A quetzal whistle or hunter cape also works, with a longer walk.
+- **Anglers' Retreat:** mythical cape, hunter cape or the Feldip Hills spirit tree to reach Corsair Cove, then the rowboat south-west of the cove (build it on the island first). Or sail your own boat there (51 Sailing).
+
 Not every patch has a suggestion. If there isn't one, use your usual way there.
 
 ## Templates and your kit
